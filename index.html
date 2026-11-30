@@ -253,37 +253,41 @@
 </div>
 
 <script>
-const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-if (tg) { tg.ready(); tg.expand(); }
-const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
-const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
-const PALETTES = [
-{ id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
-{ id: 'indigo',  name: 'Индиго',     bg: '#0a0b16', surf: '#131528', acc: '#818cf8', pro: false },
-{ id: 'garnet',  name: 'Гранат',     bg: '#13090c', surf: '#1f1015', acc: '#fb7185', pro: false },
-{ id: 'ameth',   name: 'Аметист',    bg: '#0e0914', surf: '#191124', acc: '#c084fc', pro: false },
-{ id: 'terra',   name: 'Терракота',  bg: '#130d09', surf: '#211610', acc: '#fb923c', pro: false },
-{ id: 'twil',    name: 'Сумерки',    bg: '#090e16', surf: '#111a29', acc: '#93c5fd', pro: false },
-{ id: 'cobalt',  name: 'Кобальт',    bg: '#070f18', surf: '#0e1d2e', acc: '#38bdf8', pro: false },
-{ id: 'chrome',  name: 'Хром',       bg: '#0c0c0e', surf: '#17171b', acc: '#e2e8f0', pro: false },
-{ id: 'goldpro', name: 'Золото PRO', bg: '#141007', surf: '#241c0d', acc: '#fbbf24', pro: true },
-{ id: 'cyber',   name: 'Кибер-Лайм', bg: '#050f08', surf: '#0c2113', acc: '#00ff66', pro: true },
-{ id: 'rubypro', name: 'Рубин PRO',  bg: '#16060b', surf: '#290b15', acc: '#ff1e56', pro: true }
-];
-let isProUser = false, curPal = localStorage.getItem('pal_id') || 'garnet';
-let curTab = 'Menu', inChat = false, isSearching = false, activeRoom = null, activeGame = null, lastAnimId = 0;
-let profData = { nickname: '', gender: 'M', age_group: '18-25', invisible: 0 };
-function applyPalette(id) {
-const p = PALETTES.find(x => x.id === id) || PALETTES[0];
-if (p.pro && !isProUser) { openModal(); return; }
-curPal = p.id; localStorage.setItem('pal_id', p.id);
-document.documentElement.style.setProperty('--bg', p.bg);
-document.documentElement.style.setProperty('--surface', p.surf);
-document.documentElement.style.setProperty('--accent', p.acc);
-if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
-renderPalettes();
-}
-function renderPalettes() {
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+  const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+  const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
+
+  const PALETTES = [
+    { id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
+    { id: 'indigo',  name: 'Индиго',     bg: '#0a0b16', surf: '#131528', acc: '#818cf8', pro: false },
+    { id: 'garnet',  name: 'Гранат',     bg: '#13090c', surf: '#1f1015', acc: '#fb7185', pro: false },
+    { id: 'ameth',   name: 'Аметист',    bg: '#0e0914', surf: '#191124', acc: '#c084fc', pro: false },
+    { id: 'terra',   name: 'Терракота',  bg: '#130d09', surf: '#211610', acc: '#fb923c', pro: false },
+    { id: 'twil',    name: 'Сумерки',    bg: '#090e16', surf: '#111a29', acc: '#93c5fd', pro: false },
+    { id: 'cobalt',  name: 'Кобальт',    bg: '#070f18', surf: '#0e1d2e', acc: '#38bdf8', pro: false },
+    { id: 'chrome',  name: 'Хром',       bg: '#0c0c0e', surf: '#17171b', acc: '#e2e8f0', pro: false },
+    { id: 'goldpro', name: 'Золото PRO', bg: '#141007', surf: '#241c0d', acc: '#fbbf24', pro: true },
+    { id: 'cyber',   name: 'Кибер-Лайм', bg: '#050f08', surf: '#0c2113', acc: '#00ff66', pro: true },
+    { id: 'rubypro', name: 'Рубин PRO',  bg: '#16060b', surf: '#290b15', acc: '#ff1e56', pro: true }
+  ];
+
+  let isProUser = false, curPal = localStorage.getItem('pal_id') || 'garnet';
+  let curTab = 'Menu', inChat = false, isSearching = false, activeRoom = null, activeGame = null, lastAnimId = 0;
+  let profData = { nickname: '', gender: 'M', age_group: '18-25', invisible: 0 };
+
+  function applyPalette(id) {
+    const p = PALETTES.find(x => x.id === id) || PALETTES[0];
+    if (p.pro && !isProUser) { openModal(); return; }
+    curPal = p.id; localStorage.setItem('pal_id', p.id);
+    document.documentElement.style.setProperty('--bg', p.bg);
+    document.documentElement.style.setProperty('--surface', p.surf);
+    document.documentElement.style.setProperty('--accent', p.acc);
+    if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
+    renderPalettes();
+  }
+
+  function renderPalettes() {
     const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
     fBox.innerHTML = ''; pBox.innerHTML = '';
     PALETTES.forEach(p => {
@@ -296,149 +300,166 @@ function renderPalettes() {
       (p.pro ? pBox : fBox).appendChild(el);
     });
   }
-function switchTab(name) {
-curTab = name;
-['Menu','Rooms','Games','Profile'].forEach(t => {
-document.getElementById('tab' + t).classList.toggle('hidden', t !== name);
-document.getElementById('nav' + t).classList.toggle('active', t === name);
-});
-if (name === 'Rooms') loadRooms();
-if (name === 'Profile') loadProfile();
-}
-async function api(path, body = {}) {
-const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, ...body }) });
-return await r.json();
-}
-function updateUI(d) {
-if (!d) return;
-if (d.online !== undefined) document.getElementById('onlineCount').textContent = d.online;
-isProUser = !!d.is_pro;
-const saved = PALETTES.find(x => x.id === curPal);
-if (saved && saved.pro && !isProUser) applyPalette('garnet'); else renderPalettes();
-const badge = document.getElementById('statusBadge');
-const proB = document.getElementById('profProBadge');
-const todT = document.getElementById('todayChatsText');
-if (isProUser) {
-badge.textContent = '👑 PRO активен';
-if (proB) proB.classList.remove('hidden');
-if (todT) todT.textContent = 'без ограничений';
-} else if (d.remaining !== undefined) {
-badge.textContent = Бесплатно: ${d.remaining}/20;
-if (proB) proB.classList.add('hidden');
-if (todT) todT.textContent = ${d.remaining} из 20;
-}
-const trBtn = document.getElementById('trialBtn');
-if (trBtn) trBtn.classList.toggle('hidden', !d.can_trial);
-}
-async function loadProfile() {
-const d = await api('/api/profile', { action: 'get' });
-if (!d || !d.profile) return;
-profData = d.profile;
-document.getElementById('profNick').textContent = profData.nickname;
-document.getElementById('profAvatar').textContent = profData.nickname.charAt(0).toUpperCase();
-document.getElementById('statChats').textContent = profData.chats_count || 0;
-document.getElementById('statLikes').textContent = profData.likes || 0;
-const totalR = (profData.likes || 0) + (profData.dislikes || 0);
-document.getElementById('statRate').textContent = totalR ? Math.round((profData.likes / totalR) * 100) + '%' : '100%';
-document.getElementById('likesCnt').textContent = profData.likes || 0;
-document.getElementById('dislikesCnt').textContent = profData.dislikes || 0;
-const xp = profData.xp || 0;
-const lvl = Math.floor(xp / 50) + 1;
-document.getElementById('lvlNum').textContent = lvl;
-document.getElementById('xpText').textContent = ${xp % 50} / 50 XP;
-document.getElementById('xpBar').style.width = ${(xp % 50) * 2}%;
-document.getElementById('invToggle').checked = !!profData.invisible;
-setSegActive('genderSeg', profData.gender);
-setSegActive('ageSeg', profData.age_group);
-const fList = document.getElementById('friendsList');
-if (d.friends && d.friends.length) {
-fList.innerHTML = d.friends.map(f => <div class="row-item"><span>👤 ${f.name}</span><span style="color:var(--accent);font-size:12px;">В друзьях</span></div>).join('');
-}
-}
-function setSegActive(id, val) {
-const box = document.getElementById(id);
-if (!box) return;
-Array.from(box.children).forEach(b => b.classList.toggle('active', b.dataset.val === val));
-}
-async function saveProfile(patch) {
-profData = { ...profData, ...patch };
-await api('/api/profile', { action: 'save', ...profData });
-loadProfile();
-}
-function editNickname() {
-const n = prompt('Введи новый никнейм (до 24 символов):', profData.nickname);
-if (n && n.trim()) saveProfile({ nickname: n.trim() });
-}
-async function activateTrial() {
-const d = await api('/api/trial');
-if (d.ok) { updateUI(d); if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован!'); }
-else if (tg) tg.showAlert(d.error || 'Триал уже использован');
-}
-async function startSearch() {
-isSearching = true;
-document.getElementById('searchStatus').classList.remove('hidden');
-document.getElementById('searchBtn').disabled = true;
-const d = await api('/api/search');
-updateUI(d);
-if (d.error) {
-isSearching = false;
-document.getElementById('searchStatus').classList.add('hidden');
-document.getElementById('searchBtn').disabled = false;
-if (tg) tg.showAlert(d.error);
-openModal();
-return;
-}
-if (d.matched) enterChat();
-}
-function enterChat() {
-isSearching = false; inChat = true;
-document.getElementById('searchStatus').classList.add('hidden');
-document.getElementById('searchBtn').disabled = false;
-['tabMenu','tabRooms','tabGames','tabProfile','bottomNav'].forEach(id => document.getElementById(id).classList.add('hidden'));
-document.getElementById('chatScreen').classList.remove('hidden');
-document.getElementById('messagesList').innerHTML = '🔒 Собеседник найден! Можете общаться.';
-}
-function appendMsg(text, who) {
-const list = document.getElementById('messagesList');
-const div = document.createElement('div');
-div.className = 'msg ' + who;
-div.textContent = text;
-list.appendChild(div);
-list.scrollTop = list.scrollHeight;
-}
-async function sendMessage() {
-const inp = document.getElementById('msgInput');
-const txt = inp.value.trim();
-if (!txt || !inChat) return;
-inp.value = '';
-appendMsg(txt, 'me');
-const d = await api('/api/send', { text: txt });
-if (d.closed) { appendMsg('Собеседник завершил диалог.', 'sys-msg'); inChat = false; }
-}
-async function nextPartner() {
-await api('/api/stop'); inChat = false;
-document.getElementById('chatScreen').classList.add('hidden');
-document.getElementById('bottomNav').classList.remove('hidden');
-switchTab('Menu'); startSearch();
-}
-async function stopChat() {
-await api('/api/stop'); inChat = false; isSearching = false;
-document.getElementById('chatScreen').classList.add('hidden');
-document.getElementById('bottomNav').classList.remove('hidden');
-switchTab('Menu');
-document.getElementById('searchStatus').classList.add('hidden');
-document.getElementById('searchBtn').disabled = false;
-api('/api/init').then(updateUI);
-}
-async function loadRooms() {
-const d = await api('/api/rooms', { action: 'list' });
-const box = document.getElementById('roomsList');
-if (!box || !d.rooms) return;
-box.innerHTML = d.rooms.map(r => <div class="sec-box" style="cursor:pointer;" onclick="openRoom('${r.id}','${r.title}')"><div style="display:flex;justify-content:space-between;align-items:center;"><b>${r.title}</b><span class="badge"><span class="dot"></span>${r.online}</span></div></div>).join('');
-}
-function openRoom(id, title) {
-activeRoom = id;
-document.getElementById('roomsList').classList.add('hidden');
+
+  function switchTab(name) {
+    curTab = name;
+    ['Menu','Rooms','Games','Profile'].forEach(t => {
+      document.getElementById('tab' + t).classList.toggle('hidden', t !== name);
+      document.getElementById('nav' + t).classList.toggle('active', t === name);
+    });
+    if (name === 'Rooms') loadRooms();
+    if (name === 'Profile') loadProfile();
+  }
+
+  async function api(path, body = {}) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, ...body }) });
+    return await r.json();
+  }
+
+  function updateUI(d) {
+    if (!d) return;
+    if (d.online !== undefined) document.getElementById('onlineCount').textContent = d.online;
+    isProUser = !!d.is_pro;
+    const saved = PALETTES.find(x => x.id === curPal);
+    if (saved && saved.pro && !isProUser) applyPalette('garnet'); else renderPalettes();
+    const badge = document.getElementById('statusBadge');
+    const proB = document.getElementById('profProBadge');
+    const todT = document.getElementById('todayChatsText');
+    if (isProUser) {
+      badge.textContent = '👑 PRO активен';
+      if (proB) proB.classList.remove('hidden');
+      if (todT) todT.textContent = 'без ограничений';
+    } else if (d.remaining !== undefined) {
+      badge.textContent = 'Бесплатно: ' + d.remaining + '/20';
+      if (proB) proB.classList.add('hidden');
+      if (todT) todT.textContent = d.remaining + ' из 20';
+    }
+    const trBtn = document.getElementById('trialBtn');
+    if (trBtn) trBtn.classList.toggle('hidden', !d.can_trial);
+  }
+
+  async function loadProfile() {
+    const d = await api('/api/profile', { action: 'get' });
+    if (!d || !d.profile) return;
+    profData = d.profile;
+    document.getElementById('profNick').textContent = profData.nickname;
+    document.getElementById('profAvatar').textContent = profData.nickname.charAt(0).toUpperCase();
+    document.getElementById('statChats').textContent = profData.chats_count || 0;
+    document.getElementById('statLikes').textContent = profData.likes || 0;
+    const totalR = (profData.likes || 0) + (profData.dislikes || 0);
+    document.getElementById('statRate').textContent = totalR ? Math.round((profData.likes / totalR) * 100) + '%' : '100%';
+    document.getElementById('likesCnt').textContent = profData.likes || 0;
+    document.getElementById('dislikesCnt').textContent = profData.dislikes || 0;
+    const xp = profData.xp || 0;
+    const lvl = Math.floor(xp / 50) + 1;
+    document.getElementById('lvlNum').textContent = lvl;
+    document.getElementById('xpText').textContent = (xp % 50) + ' / 50 XP';
+    document.getElementById('xpBar').style.width = ((xp % 50) * 2) + '%';
+    document.getElementById('invToggle').checked = !!profData.invisible;
+    setSegActive('genderSeg', profData.gender);
+    setSegActive('ageSeg', profData.age_group);
+    const fList = document.getElementById('friendsList');
+    if (d.friends && d.friends.length) {
+      fList.innerHTML = d.friends.map(f => '<div class="row-item"><span>👤 ' + f.name + '</span><span style="color:var(--accent);font-size:12px;">В друзьях</span></div>').join('');
+    }
+  }
+
+  function setSegActive(id, val) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    Array.from(box.children).forEach(b => b.classList.toggle('active', b.dataset.val === val));
+  }
+
+  async function saveProfile(patch) {
+    profData = { ...profData, ...patch };
+    await api('/api/profile', { action: 'save', ...profData });
+    loadProfile();
+  }
+
+  function editNickname() {
+    const n = prompt('Введи новый никнейм (до 24 символов):', profData.nickname);
+    if (n && n.trim()) saveProfile({ nickname: n.trim() });
+  }
+
+  async function activateTrial() {
+    const d = await api('/api/trial');
+    if (d.ok) { updateUI(d); if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован!'); }
+    else if (tg) tg.showAlert(d.error || 'Триал уже использован');
+  }
+
+  async function startSearch() {
+    isSearching = true;
+    document.getElementById('searchStatus').classList.remove('hidden');
+    document.getElementById('searchBtn').disabled = true;
+    const d = await api('/api/search');
+    updateUI(d);
+    if (d.error) {
+      isSearching = false;
+      document.getElementById('searchStatus').classList.add('hidden');
+      document.getElementById('searchBtn').disabled = false;
+      if (tg) tg.showAlert(d.error);
+      openModal();
+      return;
+    }
+    if (d.matched) enterChat();
+  }
+
+  function enterChat() {
+    isSearching = false; inChat = true;
+    document.getElementById('searchStatus').classList.add('hidden');
+    document.getElementById('searchBtn').disabled = false;
+    ['tabMenu','tabRooms','tabGames','tabProfile','bottomNav'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('chatScreen').classList.remove('hidden');
+    document.getElementById('messagesList').innerHTML = '<div class="sys-msg">🔒 Собеседник найден! Можете общаться.</div>';
+  }
+
+  function appendMsg(text, who) {
+    const list = document.getElementById('messagesList');
+    const div = document.createElement('div');
+    div.className = 'msg ' + who;
+    div.textContent = text;
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  async function sendMessage() {
+    const inp = document.getElementById('msgInput');
+    const txt = inp.value.trim();
+    if (!txt || !inChat) return;
+    inp.value = '';
+    appendMsg(txt, 'me');
+    const d = await api('/api/send', { text: txt });
+    if (d.closed) { appendMsg('Собеседник завершил диалог.', 'sys-msg'); inChat = false; }
+  }
+
+  async function nextPartner() {
+    await api('/api/stop'); inChat = false;
+    document.getElementById('chatScreen').classList.add('hidden');
+    document.getElementById('bottomNav').classList.remove('hidden');
+    switchTab('Menu'); startSearch();
+  }
+
+  async function stopChat() {
+    await api('/api/stop'); inChat = false; isSearching = false;
+    document.getElementById('chatScreen').classList.add('hidden');
+    document.getElementById('bottomNav').classList.remove('hidden');
+    switchTab('Menu');
+    document.getElementById('searchStatus').classList.add('hidden');
+    document.getElementById('searchBtn').disabled = false;
+    api('/api/init').then(updateUI);
+  }
+
+  async function loadRooms() {
+    const d = await api('/api/rooms', { action: 'list' });
+    const box = document.getElementById('roomsList');
+    if (!box || !d.rooms) return;
+    box.innerHTML = d.rooms.map(r => '<div class="sec-box" style="cursor:pointer;" onclick="openRoom(\'' + r.id + '\',\'' + r.title + '\')"><div style="display:flex;justify-content:space-between;align-items:center;"><b>' + r.title + '</b><span class="badge"><span class="dot"></span>' + r.online + '</span></div></div>').join('');
+  }
+
+  function openRoom(id, title) {
+    activeRoom = id;
+    document.getElementById('roomsList').classList.add('hidden');
+Используйте код с осторожностью.
 document.getElementById('roomChatBox').classList.remove('hidden');
 document.getElementById('roomTitle').textContent = title;
 pollRoom();
@@ -453,7 +474,7 @@ async function pollRoom() {
 if (!activeRoom) return;
 const d = await api('/api/rooms', { action: 'poll', room_id: activeRoom });
 const box = document.getElementById('roomMsgs');
-box.innerHTML = (d.messages || []).map(m => <div class="msg ${m.uid === userId ? 'me' : 'them'}"><small style="display:block;opacity:0.75;font-size:10px;">${m.name}</small>${m.text}</div>).join('');
+box.innerHTML = (d.messages || []).map(m => '' + m.name + '' + m.text + '').join('');
 box.scrollTop = box.scrollHeight;
 }
 async function sendRoomMsg() {
@@ -494,7 +515,7 @@ osc.start(); osc.stop(ctx.currentTime + 0.18);
 function triggerFlyEmoji(emoji, label) {
 playKissSound();
 const banner = document.getElementById('bottleAnimBanner');
-banner.textContent = ${emoji} ${label};
+banner.textContent = emoji + ' ' + label;
 banner.classList.remove('hidden');
 setTimeout(() => banner.classList.add('hidden'), 3200);
 }
@@ -508,7 +529,7 @@ async function searchTTT() { await api('/api/ttt', { action: 'search' }); }
 async function moveTTT(cell) { await api('/api/ttt', { action: 'move', cell }); }
 function openModal() { document.getElementById('vipModal').classList.remove('hidden'); }
 function closeModal() { document.getElementById('vipModal').classList.add('hidden'); }
-function showInfo(t, txt) { if (tg) tg.showAlert(${t}\n\n${txt}); else alert(${t}\n\n${txt}); }
+function showInfo(t, txt) { if (tg) tg.showAlert(t + '\n\n' + txt); else alert(t + '\n\n' + txt); }
 async function buyPlan(plan) {
 closeModal();
 await api('/api/invoice', { plan });
@@ -524,19 +545,19 @@ if (inChat && d.partner_left) { inChat = false; appendMsg('👋 Собеседн
 if (activeRoom) pollRoom();
 if (activeGame === 'bottle') {
 const b = await api('/api/bottle', { action: 'state' });
-document.getElementById('bottleImg').style.transform = rotate(${b.angle}deg);
-document.getElementById('bottlePlayers').innerHTML = (b.players || []).map(p => <span class="badge">${p.gender === 'F' ? '👩' : '👨'} ${p.name}</span>).join(' ');
+document.getElementById('bottleImg').style.transform = 'rotate(' + b.angle + 'deg)';
+document.getElementById('bottlePlayers').innerHTML = (b.players || []).map(p => '' + (p.gender === 'F' ? '👩' : '👨') + ' ' + p.name + '').join(' ');
 const isMyTurn = b.spinner_id === userId;
 document.getElementById('spinBtn').classList.toggle('hidden', !isMyTurn || !!b.target_id);
 document.getElementById('bottleActions').classList.toggle('hidden', !(isMyTurn && b.target_id && !b.pending_offer));
 const offBox = document.getElementById('bottleOfferBox');
 if (b.pending_offer && b.pending_offer.to_id === userId) {
 offBox.classList.remove('hidden');
-document.getElementById('offerText').textContent = ${b.pending_offer.emoji} ${b.pending_offer.from_name} хочет: ${b.pending_offer.action}. Разрешить?;
+document.getElementById('offerText').textContent = b.pending_offer.emoji + ' ' + b.pending_offer.from_name + ' хочет: ' + b.pending_offer.action + '. Разрешить?';
 } else { offBox.classList.add('hidden'); }
 if (b.last_anim && b.last_anim.id !== lastAnimId) {
 lastAnimId = b.last_anim.id;
-triggerFlyEmoji(b.last_anim.emoji, ${b.last_anim.from_name} → ${b.last_anim.to_name}: ${b.last_anim.action});
+triggerFlyEmoji(b.last_anim.emoji, b.last_anim.from_name + ' → ' + b.last_anim.to_name + ': ' + b.last_anim.action);
 }
 }
 if (activeGame === 'ttt') {
@@ -546,7 +567,7 @@ document.getElementById('tttStatus').textContent = t.searching ? '⏳ Ищем �
 const grid = document.getElementById('tttGrid');
 grid.classList.toggle('hidden', !t.in_game);
 if (t.in_game) {
-grid.innerHTML = t.game.board.map((v, i) => <button onclick="moveTTT(${i})" style="height:74px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);color:#fff;font-size:28px;font-weight:800;">${v}</button>).join('');
+grid.innerHTML = t.game.board.map((v, i) => '' + v + '').join('');
 }
 }
 } catch (e) {}
