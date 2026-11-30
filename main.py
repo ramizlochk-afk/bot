@@ -1,154 +1,151 @@
-import os
-import time
-import html
 import asyncio
+import html
 import logging
+import os
+import shutil
 import sqlite3
+import time
 from aiohttp import web
-from aiogram import Bot, Dispatcher, types, F
+from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command, CommandStart
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery, WebAppInfo
-
-logging.basicConfig(level=logging.INFO)
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, PreCheckoutQuery, WebAppInfo
 
 BOT_TOKEN = os.getenv('BOT_TOKEN')
-PROVIDER_TOKEN = os.getenv('PROVIDER_TOKEN', '381764678:TEST:108456')
-ADMIN_ID = int(os.getenv('ADMIN_ID', '8263206496'))
-WEBAPP_URL = os.getenv('WEBAPP_URL', 'https://bot-1795118631-6172-ramych.bothost.tech?v=3')
+PROVIDER_TOKEN = '390540012:LIVE:91418'
+ADMIN_ID = 8263206496
+WEBAPP_URL = 'https://bot-1795118631-6172-ramych.bothost.tech?v=3'
 PORT = int(os.getenv('PORT', 3000))
+DB_PATH = 'bot_data.db'
 
+logging.basicConfig(level=logging.INFO)
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-# --- БАЗА ДАННЫХ ---
-conn = sqlite3.connect('bot_data.db', check_same_thread=False)
+conn = sqlite3.connect(DB_PATH, check_same_thread=False)
 cursor = conn.cursor()
 
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS users (
-    user_id INTEGER PRIMARY KEY,
-    pro_until INTEGER DEFAULT 0,
-    trial_used INTEGER DEFAULT 0,
-    chats_used INTEGER DEFAULT 0,
-    window_start INTEGER DEFAULT 0,
-    is_active INTEGER DEFAULT 1,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-''')
+def init_db():
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS users (
+        user_id INTEGER PRIMARY KEY,
+        pro_until INTEGER DEFAULT 0,
+        trial_used INTEGER DEFAULT 0,
+        chats_used INTEGER DEFAULT 0,
+        window_start INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,
+        joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
+    for col_sql in [
+        'ALTER TABLE users ADD COLUMN pro_until INTEGER DEFAULT 0',
+        'ALTER TABLE users ADD COLUMN trial_used INTEGER DEFAULT 0',
+        'ALTER TABLE users ADD COLUMN chats_used INTEGER DEFAULT 0',
+        'ALTER TABLE users ADD COLUMN window_start INTEGER DEFAULT 0',
+        'ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1',
+    ]:
+        try:
+            cursor.execute(col_sql)
+        except sqlite3.OperationalError:
+            pass
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender_id INTEGER,
+        sender_username TEXT,
+        sender_name TEXT,
+        sender_lang TEXT,
+        target_id INTEGER,
+        is_protected INTEGER DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS protected_pairs (
+        sender_id INTEGER,
+        target_id INTEGER,
+        PRIMARY KEY (sender_id, target_id)
+    )
+    ''')
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS unlocked_messages (
+        user_id INTEGER,
+        msg_db_id INTEGER,
+        kind TEXT,
+        PRIMARY KEY (user_id, msg_db_id, kind)
+    )
+    ''')
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS crushes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        my_username TEXT,
+        target_username TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        pay_type TEXT,
+        amount INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
+    conn.commit()
 
-for col_sql in [
-    'ALTER TABLE users ADD COLUMN pro_until INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN trial_used INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN chats_used INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN window_start INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1'
-]:
-    try:
-        cursor.execute(col_sql)
-    except sqlite3.OperationalError:
-        pass
-
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    sender_id INTEGER,
-    sender_username TEXT,
-    sender_name TEXT,
-    sender_lang TEXT,
-    target_id INTEGER,
-    is_protected INTEGER DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-''')
-
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS protected_pairs (
-    sender_id INTEGER,
-    target_id INTEGER,
-    PRIMARY KEY (sender_id, target_id)
-)
-''')
-
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS unlocked_messages (
-    user_id INTEGER,
-    msg_id INTEGER,
-    kind TEXT,
-    PRIMARY KEY (user_id, msg_id, kind)
-)
-''')
-
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS crushes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER,
-    my_username TEXT,
-    target_username TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-''')
-
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER,
-    pay_type TEXT,
-    amount INTEGER,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-)
-''')
-conn.commit()
+init_db()
 
 user_states = {}
 pending_messages = {}
-broadcast_cache = {}
-welcomed_users = set()
+broadcast_drafts = {}
 
 def register_user(user_id: int) -> bool:
-    cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (user_id,))
-    exists = cursor.fetchone()
+    cursor.execute('SELECT user_id FROM users WHERE user_id = ?', (user_id,))
+    exists = cursor.fetchone() is not None
     if not exists:
         cursor.execute('INSERT INTO users (user_id, window_start, is_active) VALUES (?, ?, 1)', (user_id, int(time.time())))
-        conn.commit()
-        return True
-    cursor.execute('UPDATE users SET is_active = 1 WHERE user_id = ?', (user_id,))
+    else:
+        cursor.execute('UPDATE users SET is_active = 1 WHERE user_id = ?', (user_id,))
     conn.commit()
-    return False
+    return not exists
 
 def get_sub_status(user_id: int):
     register_user(user_id)
     cursor.execute('SELECT pro_until, trial_used, chats_used, window_start FROM users WHERE user_id = ?', (user_id,))
     row = cursor.fetchone()
-    return row if row else (0, 0, 0, int(time.time()))
+    if not row:
+        return 0, 0, 0, int(time.time())
+    return row[0] or 0, row[1] or 0, row[2] or 0, row[3] or int(time.time())
 
 def is_pair_protected(sender_id: int, target_id: int) -> bool:
-    cursor.execute('SELECT 1 FROM protected_pairs WHERE sender_id = ? AND target_id = ?', (sender_id, target_id))
+    cursor.execute('SELECT 1 FROM protected_pairs WHERE sender_id = ? AND target_id = ? LIMIT 1', (sender_id, target_id))
     if cursor.fetchone():
         return True
     cursor.execute('SELECT 1 FROM messages WHERE sender_id = ? AND target_id = ? AND is_protected = 1 LIMIT 1', (sender_id, target_id))
-    return bool(cursor.fetchone())
+    return cursor.fetchone() is not None
 
 def set_pair_protected(sender_id: int, target_id: int):
     cursor.execute('INSERT OR IGNORE INTO protected_pairs (sender_id, target_id) VALUES (?, ?)', (sender_id, target_id))
     cursor.execute('UPDATE messages SET is_protected = 1 WHERE sender_id = ? AND target_id = ?', (sender_id, target_id))
     conn.commit()
 
-def is_msg_unlocked(user_id: int, msg_id: int, kind: str) -> bool:
-    cursor.execute('SELECT 1 FROM unlocked_messages WHERE user_id = ? AND msg_id = ? AND kind = ?', (user_id, msg_id, kind))
-    return bool(cursor.fetchone())
+def is_msg_unlocked(user_id: int, msg_db_id: int, kind: str) -> bool:
+    cursor.execute('SELECT 1 FROM unlocked_messages WHERE user_id = ? AND msg_db_id = ? AND kind = ? LIMIT 1', (user_id, msg_db_id, kind))
+    return cursor.fetchone() is not None
 
-def mark_msg_unlocked(user_id: int, msg_id: int, kind: str):
-    cursor.execute('INSERT OR IGNORE INTO unlocked_messages (user_id, msg_id, kind) VALUES (?, ?, ?)', (user_id, msg_id, kind))
+def mark_msg_unlocked(user_id: int, msg_db_id: int, kind: str):
+    cursor.execute('INSERT OR IGNORE INTO unlocked_messages (user_id, msg_db_id, kind) VALUES (?, ?, ?)', (user_id, msg_db_id, kind))
     conn.commit()
 
 def save_message_to_db(sender: types.User, target_id: int, is_protected: int = 0) -> int:
     username = f'@{sender.username}' if sender.username else 'скрыт'
     full_name = sender.full_name or 'Без имени'
     lang = sender.language_code or 'неизвестен'
-    if is_protected == 0 and is_pair_protected(sender.id, target_id):
-        is_protected = 1
     if is_protected == 1:
         set_pair_protected(sender.id, target_id)
+    elif is_pair_protected(sender.id, target_id):
+        is_protected = 1
     cursor.execute(
         'INSERT INTO messages (sender_id, sender_username, sender_name, sender_lang, target_id, is_protected) VALUES (?, ?, ?, ?, ?, ?)',
         (sender.id, username, full_name, lang, target_id, is_protected)
@@ -165,25 +162,28 @@ async def deliver_to_target(message: types.Message, target_id: int, msg_db_id: i
         ]
     ])
     header = '💌 <b>Тебе пришло новое анонимное сообщение!</b>\n\n'
-    if message.text:
-        await bot.send_message(target_id, header + html.escape(message.text), parse_mode='HTML', reply_markup=kb)
-    else:
-        await bot.send_message(target_id, header + '📎 <i>Медиа-сообщение ниже:</i>', parse_mode='HTML')
-        await message.copy_to(target_id, reply_markup=kb)
-
-async def auto_welcome_task(user_id: int):
-    await asyncio.sleep(120)
-    cursor.execute('SELECT 1 FROM messages WHERE target_id = ? LIMIT 1', (user_id,))
-    if cursor.fetchone():
-        return
     try:
-        await bot.send_message(
-            user_id,
-            '💌 <b>Новое сообщение от тайного собеседника!</b>\n\n«👋 Привет! Я твой первый анонимный собеседник. Скорее выложи свою ссылку в сторис или отправь друзьям — уже через пару минут тебе начнут прилетать честные вопросы и признания!»',
-            parse_mode='HTML'
-        )
-    except Exception:
-        pass
+        if message.text:
+            await bot.send_message(target_id, header + html.escape(message.text), parse_mode='HTML', reply_markup=kb)
+        else:
+            await bot.send_message(target_id, header + '👇 <i>Медиа-сообщение ниже:</i>', parse_mode='HTML')
+            await message.copy_to(target_id, reply_markup=kb)
+    except Exception as e:
+        logging.error(f'Delivery error to {target_id}: {e}')
+
+async def delayed_welcome_message(user_id: int):
+    await asyncio.sleep(120)
+    cursor.execute('SELECT COUNT(*) FROM messages WHERE target_id = ?', (user_id,))
+    row = cursor.fetchone()
+    if row and row[0] == 0:
+        try:
+            await bot.send_message(
+                user_id,
+                '💌 <b>Новое сообщение от тайного собеседника!</b>\n\n«👋 Привет! Я твой первый анонимный собеседник. Скорее выложи свою ссылку в сторис или отправь друзьям — уже через пару минут тебе начнут прилетать честные вопросы и признания!»',
+                parse_mode='HTML'
+            )
+        except Exception:
+            pass
 
 async def send_personal_link(message: types.Message, user_id: int):
     bot_info = await bot.get_me()
@@ -357,15 +357,14 @@ web_app.router.add_post('/api/poll', api_poll)
 web_app.router.add_post('/api/stop', api_stop)
 web_app.router.add_post('/api/invoice', api_invoice)
 
-# --- ХЕНДЛЕРЫ БОТА ---
+# --- КОМАНДЫ И ОБРАБОТЧИКИ БОТА ---
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     is_new = register_user(message.from_user.id)
-    if is_new and message.from_user.id not in welcomed_users:
-        welcomed_users.add(message.from_user.id)
-        asyncio.create_task(auto_welcome_task(message.from_user.id))
+    if is_new:
+        asyncio.create_task(delayed_welcome_message(message.from_user.id))
     parts = message.text.split(maxsplit=1)
-    args = parts[1] if len(parts) > 1 else ''
+    args = parts[1].strip() if len(parts) > 1 else ''
     if args and args.isdigit():
         target_id = int(args)
         if target_id == message.from_user.id:
@@ -391,6 +390,7 @@ async def cmd_chat(message: types.Message):
 
 @dp.message(Command('vip'))
 async def cmd_vip(message: types.Message):
+    register_user(message.from_user.id)
     await send_vip_menu(message)
 
 async def send_vip_menu(target_msg: types.Message):
@@ -460,10 +460,12 @@ async def cb_buy_pro(callback: types.CallbackQuery):
 
 @dp.message(Command('link'))
 async def cmd_link(message: types.Message):
+    register_user(message.from_user.id)
     await send_personal_link(message, message.from_user.id)
 
 @dp.message(Command('terms'))
 async def cmd_terms(message: types.Message):
+    register_user(message.from_user.id)
     await message.answer(
         '📜 <b>Правила и условия использования сервиса</b>\n\n1. <b>Анонимность и конфиденциальность:</b> Отправка сообщений и общение в чате 1 на 1 полностью анонимны. Раскрытие данных отправителя возможно только через встроенные платные функции.\n2. <b>Запрещённый контент:</b> Запрещены угрозы, травля, спам и распространение запрещённых материалов.\n3. <b>Цифровые услуги:</b> Оплата подсказок, раскрытия, защиты и PRO-подписок является оплатой цифровых функций сервиса.',
         parse_mode='HTML'
@@ -476,11 +478,13 @@ async def cb_terms(callback: types.CallbackQuery):
 
 @dp.message(Command('crush'))
 async def cmd_crush_cmd(message: types.Message):
+    register_user(message.from_user.id)
     user_states[message.from_user.id] = {'mode': 'crush'}
     await message.answer('💘 <b>Тест на взаимную симпатию (Crush-тест)</b>\n\nВведи <code>@username</code> человека, который тебе нравится.\nЕсли он тоже введёт твой <code>@username</code> — бот сообщит о совпадении!\n\n<i>Никто не узнает, кого ты вводил, пока симпатия не станет взаимной.</i>', parse_mode='HTML')
 
 @dp.callback_query(F.data == 'menu_crush')
 async def cb_crush(callback: types.CallbackQuery):
+    register_user(callback.from_user.id)
     if not callback.from_user.username:
         await callback.answer('Для Crush-теста установи @username в настройках Telegram!', show_alert=True)
         return
@@ -488,11 +492,12 @@ async def cb_crush(callback: types.CallbackQuery):
     await callback.message.answer('💘 <b>Тест на взаимную симпатию (Crush-тест)</b>\n\nВведи <code>@username</code> человека, который тебе нравится.\nЕсли он тоже введёт твой <code>@username</code> — бот сообщит о совпадении!\n\n<i>Никто не узнает, кого ты вводил, пока симпатия не станет взаимной.</i>', parse_mode='HTML')
     await callback.answer()
 
-# --- АДМИН-ПАНЕЛЬ И МАССОВАЯ РАССЫЛКА ---
+# --- АДМИН-ПАНЕЛЬ, РАССЫЛКА И БЭКАП БАЗЫ ---
 @dp.message(Command('admin'))
 async def cmd_admin(message: types.Message):
     if message.from_user.id != ADMIN_ID:
         return
+    register_user(message.from_user.id)
     cursor.execute('SELECT COUNT(*) FROM users')
     total_users = cursor.fetchone()[0]
     cursor.execute('SELECT COUNT(*) FROM users WHERE is_active = 1')
@@ -509,8 +514,7 @@ async def cmd_admin(message: types.Message):
     breakdown = cursor.fetchall()
     lines = [
         '📊 <b>Панель администратора</b>\n',
-        f'👥 Всего регистраций: <b>{total_users}</b>',
-        f'✅ Активных (не заблокировали бота): <b>{active_users}</b>',
+        f'👥 Всего регистраций: <b>{total_users}</b> (активных: <b>{active_users}</b>)',
         f'💌 Всего анонимных сообщений: <b>{total_msgs}</b>',
         f'🟢 Онлайн в Mini App сейчас: <b>{get_online_count()}</b>',
         f'👑 Активных PRO-подписок: <b>{active_pro}</b> (триалов выдано: {trials_used})',
@@ -520,88 +524,132 @@ async def cmd_admin(message: types.Message):
     for p_type, cnt, s in breakdown:
         lines.append(f'• {p_type}: {cnt} шт. ({s} ₽)')
     kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text='📢 Сделать рассылку', callback_data='admin_broadcast')]
+        [InlineKeyboardButton(text='📢 Сделать рассылку', callback_data='admin_broadcast')],
+        [
+            InlineKeyboardButton(text='💾 Скачать базу (бэкап)', callback_data='admin_backup'),
+            InlineKeyboardButton(text='📥 Восстановить базу', callback_data='admin_restore')
+        ]
     ])
     await message.answer('\n'.join(lines), parse_mode='HTML', reply_markup=kb)
+
+@dp.callback_query(F.data == 'admin_backup')
+async def cb_admin_backup(callback: types.CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        return
+    conn.commit()
+    backup_name = f'backup_bot_data_{int(time.time())}.db'
+    shutil.copy2(DB_PATH, backup_name)
+    try:
+        await callback.message.answer_document(
+            types.FSInputFile(backup_name, filename='bot_data.db'),
+            caption='💾 <b>Резервная копия базы данных готова!</b>\n\nСохрани этот файл. После любого обновления кода на Bothost нажми «📥 Восстановить базу» и отправь этот файл боту — все пользователи вернутся.',
+            parse_mode='HTML'
+        )
+    finally:
+        if os.path.exists(backup_name):
+            os.remove(backup_name)
+    await callback.answer()
+
+@dp.callback_query(F.data == 'admin_restore')
+async def cb_admin_restore(callback: types.CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        return
+    user_states[ADMIN_ID] = {'mode': 'restore_db'}
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]])
+    await callback.message.answer('📥 <b>Восстановление базы данных</b>\n\nОтправь сюда ранее скачанный файл <code>bot_data.db</code>:', parse_mode='HTML', reply_markup=kb)
+    await callback.answer()
 
 @dp.callback_query(F.data == 'admin_broadcast')
 async def cb_admin_broadcast(callback: types.CallbackQuery):
     if callback.from_user.id != ADMIN_ID:
-        await callback.answer('Доступ запрещён.', show_alert=True)
         return
-    user_states[callback.from_user.id] = {'mode': 'broadcast_input'}
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text='❌ Отменить рассылку', callback_data='broadcast_cancel')]
-    ])
-    await callback.message.answer(
-        '📢 <b>Создание массовой рассылки</b>\n\nОтправь сюда пост, который нужно разослать всем пользователям бота (текст, фото с подписью, видео, кружочек или голосовое):',
-        parse_mode='HTML',
-        reply_markup=kb
-    )
+    user_states[ADMIN_ID] = {'mode': 'broadcast_input'}
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]])
+    await callback.message.answer('📢 <b>Создание массовой рассылки</b>\n\nОтправь сюда пост для рассылки (текст, фото с подписью, видео или голосовое):', parse_mode='HTML', reply_markup=kb)
     await callback.answer()
 
-@dp.callback_query(F.data == 'broadcast_cancel')
-async def cb_broadcast_cancel(callback: types.CallbackQuery):
+@dp.callback_query(F.data == 'cancel_admin_action')
+async def cb_cancel_admin_action(callback: types.CallbackQuery):
     if callback.from_user.id != ADMIN_ID:
         return
-    user_states.pop(callback.from_user.id, None)
-    broadcast_cache.pop(callback.from_user.id, None)
-    await callback.message.edit_text('❌ Рассылка отменена.')
+    user_states.pop(ADMIN_ID, None)
+    broadcast_drafts.pop(ADMIN_ID, None)
+    await callback.message.edit_text('❌ Действие отменено.')
     await callback.answer()
 
-@dp.callback_query(F.data == 'broadcast_confirm')
-async def cb_broadcast_confirm(callback: types.CallbackQuery):
+@dp.callback_query(F.data == 'confirm_broadcast')
+async def cb_confirm_broadcast(callback: types.CallbackQuery):
     if callback.from_user.id != ADMIN_ID:
         return
-    post = broadcast_cache.pop(callback.from_user.id, None)
-    if not post:
-        await callback.answer('Пост не найден или уже отправлен.', show_alert=True)
+    draft_msg = broadcast_drafts.pop(ADMIN_ID, None)
+    if not draft_msg:
+        await callback.answer('Пост для рассылки не найден.', show_alert=True)
         return
     cursor.execute('SELECT user_id FROM users WHERE is_active = 1')
     users = [r[0] for r in cursor.fetchall()]
-    await callback.message.edit_text(f'⏳ <b>Рассылка запущена!</b>\nПолучателей в очереди: <b>{len(users)}</b>...', parse_mode='HTML')
-    await callback.answer()
-
+    await callback.message.edit_text(f'⏳ Запущена рассылка по <b>{len(users)}</b> активным пользователям...', parse_mode='HTML')
     sent_ok = 0
-    blocked_cnt = 0
+    sent_fail = 0
     for uid in users:
         try:
-            await post.copy_to(uid)
+            await draft_msg.copy_to(uid)
             sent_ok += 1
-        except Exception as e:
-            err_str = str(e).lower()
-            if 'blocked' in err_str or 'deactivated' in err_str or 'not found' in err_str:
-                cursor.execute('UPDATE users SET is_active = 0 WHERE user_id = ?', (uid,))
-            blocked_cnt += 1
+        except Exception:
+            sent_fail += 1
+            cursor.execute('UPDATE users SET is_active = 0 WHERE user_id = ?', (uid,))
         await asyncio.sleep(0.05)
     conn.commit()
-    await bot.send_message(
-        ADMIN_ID,
-        f'✅ <b>Массовая рассылка завершена!</b>\n\n• Успешно доставлено: <b>{sent_ok}</b>\n• Не доставлено (заблокировали бота): <b>{blocked_cnt}</b>',
+    await callback.message.answer(
+        f'✅ <b>Массовая рассылка завершена!</b>\n\n• Успешно доставлено: <b>{sent_ok}</b>\n• Не доставлено (заблокировали бота): <b>{sent_fail}</b>',
         parse_mode='HTML'
     )
+    await callback.answer()
 
-# --- ОБРАБОТКА ВХОДЯЩИХ СООБЩЕНИЙ ---
 @dp.message(F.text & ~F.text.startswith('/'))
 @dp.message(F.photo | F.video | F.voice | F.sticker | F.animation | F.document | F.video_note)
 async def handle_messages(message: types.Message):
     user_id = message.from_user.id
     register_user(user_id)
     state = user_states.get(user_id)
-    if not state:
-        await message.answer('Чтобы получать анонимные сообщения, поделись своей личной ссылкой (команда /link) или открой чат-рулетку 1 на 1 (/chat)!')
+    if user_id == ADMIN_ID and state and state.get('mode') == 'restore_db':
+        if not message.document:
+            await message.answer('Пожалуйста, отправь именно файл базы данных <code>bot_data.db</code>.', parse_mode='HTML')
+            return
+        global conn, cursor
+        temp_file = f'uploaded_db_{int(time.time())}.db'
+        await bot.download(message.document, destination=temp_file)
+        try:
+            test_conn = sqlite3.connect(temp_file)
+            test_cur = test_conn.cursor()
+            test_cur.execute('SELECT COUNT(*) FROM users')
+            restored_count = test_cur.fetchone()[0]
+            test_conn.close()
+            conn.close()
+            shutil.move(temp_file, DB_PATH)
+            conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+            cursor = conn.cursor()
+            init_db()
+            user_states.pop(ADMIN_ID, None)
+            await message.answer(f'✅ <b>База данных успешно восстановлена!</b>\n\nЗагружено пользователей: <b>{restored_count}</b>.', parse_mode='HTML')
+        except Exception as e:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+            await message.answer(f'❌ Ошибка при проверке файла базы: {e}')
         return
-    if state.get('mode') == 'broadcast_input' and user_id == ADMIN_ID:
-        user_states.pop(user_id, None)
-        broadcast_cache[user_id] = message
+    if user_id == ADMIN_ID and state and state.get('mode') == 'broadcast_input':
+        user_states.pop(ADMIN_ID, None)
+        broadcast_drafts[ADMIN_ID] = message
         cursor.execute('SELECT COUNT(*) FROM users WHERE is_active = 1')
-        active_cnt = cursor.fetchone()[0]
+        cnt = cursor.fetchone()[0]
         kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text=f'🚀 Запустить рассылку ({active_cnt} чел.)', callback_data='broadcast_confirm')],
-            [InlineKeyboardButton(text='❌ Отмена', callback_data='broadcast_cancel')]
+            [InlineKeyboardButton(text=f'🚀 Отправить всем ({cnt} чел.)', callback_data='confirm_broadcast')],
+            [InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]
         ])
         await message.answer('👀 <b>Предпросмотр поста для рассылки:</b>', parse_mode='HTML')
-        await message.copy_to(user_id, reply_markup=kb)
+        await message.copy_to(ADMIN_ID, reply_markup=kb)
+        return
+    if not state:
+        await message.answer('Чтобы получать анонимные сообщения, поделись своей личной ссылкой (команда /link) или открой чат-рулетку 1 на 1 (/chat)!')
         return
     if state.get('mode') == 'crush':
         if not message.text:
