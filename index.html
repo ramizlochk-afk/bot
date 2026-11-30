@@ -4,73 +4,115 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Анонимный чат 1 на 1</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://telegram.org"></script>
 <style>
   :root {
-    --bg: #050a06;
-    --card: #0c160f;
-    --border: #173020;
-    --neon: #00ff66;
-    --neon-dim: rgba(0, 255, 102, 0.14);
-    --text: #eafff0;
-    --muted: #7da388;
+    --bg: #08080c;
+    --card: #121218;
+    --card-2: #181822;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #a855f7;
+    --accent-2: #ec4899;
+    --accent-glow: rgba(168, 85, 247, 0.35);
+    --text: #f8fafc;
+    --muted: #94a3b8;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
   body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-  .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(5,10,6,0.95); }
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(8,8,12,0.92); z-index: 10; }
   .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); font-size: 13px; font-weight: 600; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neon); box-shadow: 0 0 8px var(--neon); }
-  .main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 16px; overflow-y: auto; }
-  .card { background: radial-gradient(circle at top, rgba(0,255,102,0.12), var(--card) 70%); border: 1px solid var(--border); border-radius: 20px; padding: 24px 18px; text-align: center; }
-  .card h1 { font-size: 22px; margin-bottom: 10px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .content { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; }
+  .center-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .card { background: radial-gradient(circle at top right, var(--accent-glow), var(--card) 68%); border: 1px solid var(--border); border-radius: 22px; padding: 24px 18px; text-align: center; }
+  .icon-pill { width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 14px; box-shadow: 0 8px 24px var(--accent-glow); }
+  .card h1 { font-size: 22px; margin-bottom: 8px; font-weight: 800; }
   .card p { font-size: 14px; color: var(--muted); line-height: 1.45; margin-bottom: 20px; }
   .btn { width: 100%; padding: 14px; border-radius: 14px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.15s; margin-bottom: 10px; }
-  .btn-primary { background: var(--neon); color: #031408; box-shadow: 0 0 20px rgba(0,255,102,0.35); }
-  .btn-primary:active { transform: scale(0.98); }
-  .btn-secondary { background: #102116; color: var(--text); border: 1px solid var(--border); }
-  .btn-trial { background: linear-gradient(90deg, #00ff66, #00cc88); color: #021207; margin-bottom: 14px; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #ffffff; box-shadow: 0 6px 20px var(--accent-glow); }
+  .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-trial { background: linear-gradient(90deg, #10b981, #06b6d4); color: #04130d; margin-bottom: 12px; }
+  .profile-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-bottom: 14px; display: flex; align-items: center; gap: 14px; }
+  .avatar { width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; flex-shrink: 0; }
+  .profile-info h2 { font-size: 17px; margin-bottom: 4px; }
+  .profile-info span { font-size: 13px; color: var(--muted); }
+  .theme-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+  .theme-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .colors-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .pro-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .color-item { background: var(--card-2); border: 2px solid transparent; border-radius: 14px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+  .color-item.active { border-color: #ffffff; background: rgba(255,255,255,0.06); }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .color-name { font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; }
+  .bottom-nav { display: flex; background: rgba(14,14,20,0.96); border-top: 1px solid var(--border); padding: 8px 16px 18px; gap: 12px; }
+  .nav-btn { flex: 1; background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 8px; border-radius: 14px; cursor: pointer; }
+  .nav-btn.active { color: #ffffff; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--accent); }
+  .nav-icon { font-size: 20px; }
   .hidden { display: none !important; }
-  .chat-box { flex: 1; display: flex; flex-direction: column; height: 100%; }
+  .chat-box { flex: 1; display: flex; flex-direction: column; height: 100%; overflow: hidden; }
   .messages { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
   .msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
-  .msg.me { align-self: flex-end; background: var(--neon); color: #031408; font-weight: 500; border-bottom-right-radius: 4px; }
+  .msg.me { align-self: flex-end; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #ffffff; font-weight: 500; border-bottom-right-radius: 4px; }
   .msg.them { align-self: flex-start; background: var(--card); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-  .sys-msg { align-self: center; font-size: 12px; color: var(--muted); background: var(--neon-dim); padding: 6px 12px; border-radius: 12px; margin: 4px 0; }
-  .input-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); background: var(--card); }
+  .sys-msg { align-self: center; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 12px; margin: 4px 0; text-align: center; }
+  .input-bar { display: flex; gap: 8px; padding: 10px 12px 18px; border-top: 1px solid var(--border); background: var(--card); }
   .input-bar input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; color: var(--text); font-size: 14px; outline: none; }
-  .input-bar button { padding: 0 16px; border-radius: 12px; border: none; background: var(--neon); color: #031408; font-weight: 700; cursor: pointer; }
-  .chat-actions { display: flex; gap: 8px; padding: 8px 12px; background: #08110b; border-bottom: 1px solid var(--border); }
-  .chat-actions button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .input-bar button { padding: 0 16px; border-radius: 12px; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #ffffff; font-weight: 700; cursor: pointer; }
+  .chat-actions { display: flex; gap: 8px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .chat-actions button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: flex; align-items: flex-end; z-index: 50; }
-  .modal-sheet { width: 100%; background: var(--card); border-top: 1px solid var(--neon); border-radius: 22px 22px 0 0; padding: 20px 16px 28px; }
+  .modal-sheet { width: 100%; background: var(--card); border-top: 1px solid var(--accent); border-radius: 22px 22px 0 0; padding: 20px 16px 28px; }
   .plan { display: flex; justify-content: space-between; align-items: center; padding: 14px; border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; background: var(--bg); cursor: pointer; }
-  .plan strong { color: var(--neon); font-size: 16px; }
+  .plan strong { color: var(--accent); font-size: 16px; }
 </style>
 </head>
 <body>
-
 <div class="header">
   <div class="badge"><span class="dot"></span> Онлайн: <span id="onlineCount">1</span></div>
   <div class="badge" id="statusBadge">Загрузка...</div>
 </div>
-
-<div class="main" id="lobbyScreen">
-  <div class="card">
-    <h1>Анонимный чат 1 на 1</h1>
-    <p>Мгновенный поиск случайного собеседника без имён и аватарок. Без подписки доступно <b>20 диалогов</b> в сутки.</p>
-
-    <button id="trialBtn" class="btn btn-trial hidden" onclick="activateTrial()">🎁 Попробовать 3 дня бесплатно</button>
-    <button id="searchBtn" class="btn btn-primary" onclick="startSearch()">⚡ Найти собеседника</button>
-    <button class="btn btn-secondary" onclick="openModal()">👑 Купить подписку PRO</button>
-
-    <div id="searchStatus" class="sys-msg hidden" style="margin-top:12px;">⏳ Ищем свободного собеседника...</div>
+<div class="content" id="menuTab">
+  <div class="center-wrap">
+    <div class="card">
+      <div class="icon-pill">💬</div>
+      <h1>Чат 1 на 1</h1>
+      <p>Мгновенный поиск случайного собеседника без имён и аватарок. Без подписки доступно <b>20 диалогов</b> в сутки.</p>
+      <button id="trialBtn" class="btn btn-trial hidden" onclick="activateTrial()">🎁 Попробовать 3 дня бесплатно</button>
+      <button id="searchBtn" class="btn btn-primary" onclick="startSearch()">⚡ Найти собеседника</button>
+      <button class="btn btn-secondary" onclick="openModal()">👑 Купить подписку PRO</button>
+      <div id="searchStatus" class="sys-msg hidden" style="margin-top:12px;">⏳ Ищем свободного собеседника...</div>
+    </div>
   </div>
 </div>
-
+<div class="content hidden" id="profileTab">
+  <div class="profile-card">
+    <div class="avatar" id="userAvatar">А</div>
+    <div class="profile-info">
+      <h2 id="userName">Аноним</h2>
+      <span id="userSubText">Бесплатный доступ • 20 чатов/сутки</span>
+    </div>
+  </div>
+  <div class="theme-box">
+    <div class="theme-title">
+      <span>🎨 Цвет интерфейса</span>
+      <span style="font-size:12px; color:var(--muted);">Базовые (8 цветов)</span>
+    </div>
+    <div class="colors-grid" id="freeColorsGrid"></div>
+  </div>
+  <div class="theme-box">
+    <div class="theme-title">
+      <span>👑 Уникальные цвета PRO</span>
+      <span style="font-size:12px; color:var(--accent);">Только с подпиской</span>
+    </div>
+    <div class="pro-grid" id="proColorsGrid"></div>
+  </div>
+  <button class="btn btn-primary" onclick="openModal()">👑 Оформить или продлить PRO</button>
+</div>
 <div class="chat-box hidden" id="chatScreen">
   <div class="chat-actions">
     <button onclick="nextPartner()">⏭ Следующий</button>
-    <button onclick="stopChat()" style="color:#ff6b6b;">🛑 Завершить</button>
+    <button onclick="stopChat()" style="color:#f87171;">🛑 Завершить</button>
   </div>
   <div class="messages" id="messagesList"></div>
   <div class="input-bar">
@@ -78,33 +120,85 @@
     <button onclick="sendMessage()">➤</button>
   </div>
 </div>
-
+<div class="bottom-nav" id="bottomNav">
+  <button class="nav-btn active" id="navMenuBtn" onclick="switchTab('menu')">
+    <span class="nav-icon">💬</span>
+    <span>Меню</span>
+  </button>
+  <button class="nav-btn" id="navProfileBtn" onclick="switchTab('profile')">
+    <span class="nav-icon">👤</span>
+    <span>Профиль</span>
+  </button>
+</div>
 <div class="modal hidden" id="vipModal" onclick="if(event.target===this) closeModal()">
   <div class="modal-sheet">
     <h2 style="margin-bottom:6px;">👑 Подписка PRO</h2>
-    <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Полный безлимит на диалоги 24/7 без ожидания 24 часов.</p>
-    <div class="plan" onclick="buyPlan('1m')"><div><div>1 месяц</div><small style="color:var(--muted)">Безлимит на 30 дней</small></div><strong>199 ₽</strong></div>
-    <div class="plan" onclick="buyPlan('6m')"><div><div>6 месяцев</div><small style="color:var(--muted)">Выгода 58%</small></div><strong>499 ₽</strong></div>
-    <div class="plan" onclick="buyPlan('1y')"><div><div>1 год</div><small style="color:var(--muted)">Выгода 67%</small></div><strong>799 ₽</strong></div>
+    <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Полный безлимит на диалоги 24/7 + доступ к 3 уникальным PRO-цветам оформления.</p>
+    <div class="plan" onclick="buyPlan('1m')"><div><div>⭐️ 1 месяц</div><small style="color:var(--muted)">Безлимит + PRO-цвета на 30 дней</small></div><strong>199 ₽</strong></div>
+    <div class="plan" onclick="buyPlan('6m')"><div><div>🔥 6 месяцев</div><small style="color:var(--muted)">Выгода 58%</small></div><strong>499 ₽</strong></div>
+    <div class="plan" onclick="buyPlan('1y')"><div><div>👑 1 год</div><small style="color:var(--muted)">Выгода 67%</small></div><strong>799 ₽</strong></div>
     <button class="btn btn-secondary" onclick="closeModal()" style="margin-top:6px;">Закрыть</button>
   </div>
 </div>
-
 <script>
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) {
-    tg.ready();
-    tg.expand();
-    tg.setHeaderColor('#050a06');
-    tg.setBackgroundColor('#050a06');
-  }
+  if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#08080c'); tg.setBackgroundColor('#08080c'); }
+  const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+  const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
+  const displayName = tgUser ? (tgUser.first_name || 'Аноним') : 'Гость';
+  document.getElementById('userName').textContent = displayName;
+  document.getElementById('userAvatar').textContent = displayName.charAt(0).toUpperCase();
 
-  const userId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user)
-    ? tg.initDataUnsafe.user.id
-    : Math.floor(100000 + Math.random() * 900000);
+  const THEMES = [
+    { id: 'purple', name: 'Фиолетовый', c1: '#a855f7', c2: '#7e22ce', glow: 'rgba(168,85,247,0.35)', pro: false },
+    { id: 'blue',   name: 'Синий',      c1: '#3b82f6', c2: '#1d4ed8', glow: 'rgba(59,130,246,0.35)', pro: false },
+    { id: 'cyan',   name: 'Голубой',    c1: '#06b6d4', c2: '#0284c7', glow: 'rgba(6,182,212,0.35)',  pro: false },
+    { id: 'green',  name: 'Зелёный',    c1: '#10b981', c2: '#047857', glow: 'rgba(16,185,129,0.35)', pro: false },
+    { id: 'yellow', name: 'Жёлтый',     c1: '#eab308', c2: '#ca8a04', glow: 'rgba(234,179,8,0.35)',  pro: false },
+    { id: 'orange', name: 'Оранжевый',  c1: '#f97316', c2: '#c2410c', glow: 'rgba(249,115,22,0.35)', pro: false },
+    { id: 'red',    name: 'Красный',    c1: '#ef4444', c2: '#b91c1c', glow: 'rgba(239,68,68,0.35)',  pro: false },
+    { id: 'pink',   name: 'Розовый',    c1: '#ec4899', c2: '#be185d', glow: 'rgba(236,72,153,0.35)', pro: false },
+    { id: 'gold',   name: 'Золото PRO', c1: '#fbbf24', c2: '#d97706', glow: 'rgba(251,191,36,0.42)', pro: true },
+    { id: 'cyber',  name: 'Кибер PRO',  c1: '#00ff66', c2: '#059669', glow: 'rgba(0,255,102,0.42)',  pro: true },
+    { id: 'ruby',   name: 'Рубин PRO',  c1: '#ff1e56', c2: '#9f1239', glow: 'rgba(255,30,86,0.42)',  pro: true }
+  ];
 
+  let isProUser = false;
+  let currentThemeId = localStorage.getItem('chat_theme') || 'purple';
   let inChat = false;
   let isSearching = false;
+
+  function applyTheme(themeId) {
+    const t = THEMES.find(x => x.id === themeId) || THEMES[0];
+    if (t.pro && !isProUser) { openModal(); return; }
+    currentThemeId = t.id;
+    localStorage.setItem('chat_theme', t.id);
+    document.documentElement.style.setProperty('--accent', t.c1);
+    document.documentElement.style.setProperty('--accent-2', t.c2);
+    document.documentElement.style.setProperty('--accent-glow', t.glow);
+    renderThemes();
+  }
+
+  function renderThemes() {
+    const freeGrid = document.getElementById('freeColorsGrid');
+    const proGrid = document.getElementById('proColorsGrid');
+    freeGrid.innerHTML = '';
+    proGrid.innerHTML = '';
+    THEMES.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'color-item' + (currentThemeId === t.id ? ' active' : '');
+      const lockIcon = (t.pro && !isProUser) ? '🔒' : (currentThemeId === t.id ? '✓' : '');
+      div.innerHTML = `<div class="swatch" style="background: linear-gradient(135deg, ${t.c1}, ${t.c2});">${lockIcon}</div><div class="color-name">${t.name}</div>`;
+      div.onclick = () => applyTheme(t.id);
+      if (t.pro) { proGrid.appendChild(div); } else { freeGrid.appendChild(div); }
+    });
+  }
+  function switchTab(tab) {
+    document.getElementById('menuTab').classList.toggle('hidden', tab !== 'menu');
+    document.getElementById('profileTab').classList.toggle('hidden', tab !== 'profile');
+    document.getElementById('navMenuBtn').classList.toggle('active', tab === 'menu');
+    document.getElementById('navProfileBtn').classList.toggle('active', tab === 'profile');
+  }
 
   async function api(path, body = {}) {
     const res = await fetch(path, {
@@ -116,25 +210,31 @@
   }
 
   function updateUI(data) {
-    if (data.online !== undefined) {
-      document.getElementById('onlineCount').textContent = data.online;
+    if (data.online !== undefined) document.getElementById('onlineCount').textContent = data.online;
+    isProUser = !!data.is_pro;
+    const savedTheme = THEMES.find(x => x.id === currentThemeId);
+    if (savedTheme && savedTheme.pro && !isProUser) {
+      currentThemeId = 'purple';
+      applyTheme('purple');
+    } else {
+      renderThemes();
     }
     const badge = document.getElementById('statusBadge');
-    if (data.is_pro) {
+    const subText = document.getElementById('userSubText');
+    if (isProUser) {
       badge.textContent = '👑 PRO активен';
-      badge.style.borderColor = '#00ff66';
+      badge.style.borderColor = 'var(--accent)';
+      subText.textContent = '👑 Подписка PRO активна • Безлимит';
     } else if (data.remaining !== undefined) {
       badge.textContent = `Бесплатно: ${data.remaining}/20`;
+      subText.textContent = `Бесплатный доступ • Осталось ${data.remaining}/20 чатов`;
     }
     const trialBtn = document.getElementById('trialBtn');
-    if (data.can_trial) {
-      trialBtn.classList.remove('hidden');
-    } else {
-      trialBtn.classList.add('hidden');
-    }
+    if (data.can_trial) { trialBtn.classList.remove('hidden'); } else { trialBtn.classList.add('hidden'); }
   }
 
   async function initApp() {
+    applyTheme(currentThemeId);
     try {
       const data = await api('/api/init');
       updateUI(data);
@@ -147,7 +247,7 @@
     const data = await api('/api/trial');
     if (data.ok) {
       updateUI(data);
-      if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован!');
+      if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован! Теперь доступны все уникальные PRO-цвета и безлимит.');
     } else if (tg) {
       tg.showAlert(data.error || 'Пробный период уже использован');
     }
@@ -167,9 +267,7 @@
       openModal();
       return;
     }
-    if (data.matched) {
-      enterChat();
-    }
+    if (data.matched) enterChat();
   }
 
   function enterChat() {
@@ -177,10 +275,11 @@
     inChat = true;
     document.getElementById('searchStatus').classList.add('hidden');
     document.getElementById('searchBtn').disabled = false;
-    document.getElementById('lobbyScreen').classList.add('hidden');
+    document.getElementById('menuTab').classList.add('hidden');
+    document.getElementById('profileTab').classList.add('hidden');
+    document.getElementById('bottomNav').classList.add('hidden');
     document.getElementById('chatScreen').classList.remove('hidden');
-    const list = document.getElementById('messagesList');
-    list.innerHTML = '<div class="sys-msg">🔒 Собеседник найден! Можете общаться.</div>';
+    document.getElementById('messagesList').innerHTML = '<div class="sys-msg">🔒 Собеседник найден! Можете общаться.</div>';
   }
 
   function appendMsg(text, who) {
@@ -209,7 +308,8 @@
     await api('/api/stop');
     inChat = false;
     document.getElementById('chatScreen').classList.add('hidden');
-    document.getElementById('lobbyScreen').classList.remove('hidden');
+    document.getElementById('bottomNav').classList.remove('hidden');
+    switchTab('menu');
     startSearch();
   }
 
@@ -218,7 +318,8 @@
     inChat = false;
     isSearching = false;
     document.getElementById('chatScreen').classList.add('hidden');
-    document.getElementById('lobbyScreen').classList.remove('hidden');
+    document.getElementById('bottomNav').classList.remove('hidden');
+    switchTab('menu');
     document.getElementById('searchStatus').classList.add('hidden');
     document.getElementById('searchBtn').disabled = false;
     initApp();
@@ -240,12 +341,8 @@
     try {
       const data = await api('/api/poll');
       updateUI(data);
-      if (isSearching && data.matched) {
-        enterChat();
-      }
-      if (inChat && data.messages && data.messages.length) {
-        data.messages.forEach(m => appendMsg(m, 'them'));
-      }
+      if (isSearching && data.matched) enterChat();
+      if (inChat && data.messages && data.messages.length) data.messages.forEach(m => appendMsg(m, 'them'));
       if (inChat && data.partner_left) {
         inChat = false;
         const list = document.getElementById('messagesList');
