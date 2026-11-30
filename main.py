@@ -1,52 +1,40 @@
-import os
-import time
-import json
-import html
-import sqlite3
 import asyncio
+import html
 import logging
+import os
+import sqlite3
+import time
 from aiohttp import web
-from aiogram import Bot, Dispatcher, types, F
-from aiogram.filters import CommandStart, Command
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LabeledPrice, PreCheckoutQuery, WebAppInfo
+from aiogram import Bot, Dispatcher, F, types
+from aiogram.filters import Command, CommandStart
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice, PreCheckoutQuery, WebAppInfo
 
 logging.basicConfig(level=logging.INFO)
 
 BOT_TOKEN = os.getenv('BOT_TOKEN')
-PROVIDER_TOKEN = os.getenv('PROVIDER_TOKEN', '381764678:TEST:101645')
-ADMIN_ID = 8263206496
+PROVIDER_TOKEN = os.getenv('PROVIDER_TOKEN', '381764678:TEST:176734')
+ADMIN_ID = int(os.getenv('ADMIN_ID', '8263206496'))
 WEBAPP_URL = os.getenv('WEBAPP_URL', 'https://bot-1795118631-6172-ramych.bothost.tech')
-PORT = int(os.getenv('PORT', 3000))
+PORT = int(os.getenv('PORT', '3000'))
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-conn = sqlite3.connect('anon_bot.db', check_same_thread=False)
+conn = sqlite3.connect('bot_data.db', check_same_thread=False)
 cursor = conn.cursor()
 
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY,
     pro_until INTEGER DEFAULT 0,
     trial_used INTEGER DEFAULT 0,
-    daily_chats INTEGER DEFAULT 0,
-    last_reset INTEGER DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    chats_used INTEGER DEFAULT 0,
+    window_start INTEGER DEFAULT 0,
+    welcomed INTEGER DEFAULT 0
 )
-''')
+""")
 
-for col_sql in [
-    'ALTER TABLE users ADD COLUMN pro_until INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN trial_used INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN daily_chats INTEGER DEFAULT 0',
-    'ALTER TABLE users ADD COLUMN last_reset INTEGER DEFAULT 0'
-]:
-    try:
-        cursor.execute(col_sql)
-    except sqlite3.OperationalError:
-        pass
-
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     sender_id INTEGER,
@@ -57,36 +45,35 @@ CREATE TABLE IF NOT EXISTS messages (
     is_protected INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )
-''')
+""")
 
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS protected_pairs (
     sender_id INTEGER,
     target_id INTEGER,
     PRIMARY KEY (sender_id, target_id)
 )
-''')
+""")
 
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS unlocked_messages (
     user_id INTEGER,
     msg_id INTEGER,
-    unlock_type TEXT,
-    PRIMARY KEY (user_id, msg_id, unlock_type)
+    kind TEXT,
+    PRIMARY KEY (user_id, msg_id, kind)
 )
-''')
+""")
 
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS crushes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
     my_username TEXT,
-    target_username TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    target_username TEXT
 )
-''')
+""")
 
-cursor.execute('''
+cursor.execute("""
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER,
@@ -94,64 +81,52 @@ CREATE TABLE IF NOT EXISTS payments (
     amount INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )
-''')
+""")
 conn.commit()
 
 user_states = {}
 pending_messages = {}
-active_ws = {}
-waiting_queue = []
-chat_pairs = {}
 
 def register_user(user_id: int) -> bool:
-    cursor.execute('SELECT 1 FROM users WHERE user_id = ?', (user_id,))
+    cursor.execute('SELECT user_id FROM users WHERE user_id = ?', (user_id,))
     if cursor.fetchone():
         return False
-    cursor.execute('INSERT INTO users (user_id, last_reset) VALUES (?, ?)', (user_id, int(time.time())))
+    cursor.execute('INSERT INTO users (user_id, window_start) VALUES (?, ?)', (user_id, int(time.time())))
     conn.commit()
     return True
 
 def get_sub_status(user_id: int):
     register_user(user_id)
-    now = int(time.time())
-    cursor.execute('SELECT pro_until, trial_used, daily_chats, last_reset FROM users WHERE user_id = ?', (user_id,))
+    cursor.execute('SELECT pro_until, trial_used, chats_used, window_start FROM users WHERE user_id = ?', (user_id,))
     row = cursor.fetchone()
     if not row:
-        return 0, 0, 0, now
-    pro_until, trial_used, daily_chats, last_reset = row
-    if now - (last_reset or 0) >= 86400:
-        daily_chats = 0
-        last_reset = now
-        cursor.execute('UPDATE users SET daily_chats = 0, last_reset = ? WHERE user_id = ?', (now, user_id))
-        conn.commit()
-    return pro_until or 0, trial_used or 0, daily_chats or 0, last_reset or now
+        return 0, 0, 0, int(time.time())
+    return row[0], row[1], row[2], row[3]
 
 def is_pair_protected(sender_id: int, target_id: int) -> bool:
-    cursor.execute('SELECT 1 FROM protected_pairs WHERE sender_id = ? AND target_id = ?', (sender_id, target_id))
-    if cursor.fetchone():
-        return True
-    cursor.execute('SELECT 1 FROM messages WHERE sender_id = ? AND target_id = ? AND is_protected = 1 LIMIT 1', (sender_id, target_id))
-    return bool(cursor.fetchone())
+    cursor.execute('SELECT 1 FROM protected_pairs WHERE sender_id = ? AND target_id = ? LIMIT 1', (sender_id, target_id))
+    return cursor.fetchone() is not None
 
 def set_pair_protected(sender_id: int, target_id: int):
     cursor.execute('INSERT OR IGNORE INTO protected_pairs (sender_id, target_id) VALUES (?, ?)', (sender_id, target_id))
     cursor.execute('UPDATE messages SET is_protected = 1 WHERE sender_id = ? AND target_id = ?', (sender_id, target_id))
     conn.commit()
 
-def is_msg_unlocked(user_id: int, msg_id: int, unlock_type: str) -> bool:
-    cursor.execute('SELECT 1 FROM unlocked_messages WHERE user_id = ? AND msg_id = ? AND unlock_type = ?', (user_id, msg_id, unlock_type))
-    return bool(cursor.fetchone())
+def is_msg_unlocked(user_id: int, msg_id: int, kind: str) -> bool:
+    cursor.execute('SELECT 1 FROM unlocked_messages WHERE user_id = ? AND msg_id = ? AND kind = ? LIMIT 1', (user_id, msg_id, kind))
+    return cursor.fetchone() is not None
 
-def mark_msg_unlocked(user_id: int, msg_id: int, unlock_type: str):
-    cursor.execute('INSERT OR IGNORE INTO unlocked_messages (user_id, msg_id, unlock_type) VALUES (?, ?, ?)', (user_id, msg_id, unlock_type))
+def mark_msg_unlocked(user_id: int, msg_id: int, kind: str):
+    cursor.execute('INSERT OR IGNORE INTO unlocked_messages (user_id, msg_id, kind) VALUES (?, ?, ?)', (user_id, msg_id, kind))
     conn.commit()
 
 def save_message_to_db(sender: types.User, target_id: int, is_protected: int = 0) -> int:
     username = f'@{sender.username}' if sender.username else 'скрыт'
     full_name = sender.full_name or 'Без имени'
     lang = sender.language_code or 'неизвестен'
-    if is_protected == 1 or is_pair_protected(sender.id, target_id):
+    if is_protected == 0 and is_pair_protected(sender.id, target_id):
         is_protected = 1
+    if is_protected == 1:
         set_pair_protected(sender.id, target_id)
     cursor.execute(
         'INSERT INTO messages (sender_id, sender_username, sender_name, sender_lang, target_id, is_protected) VALUES (?, ?, ?, ?, ?, ?)',
@@ -160,160 +135,19 @@ def save_message_to_db(sender: types.User, target_id: int, is_protected: int = 0
     conn.commit()
     return cursor.lastrowid
 
-async def handle_index(request):
-    if os.path.exists('index.html'):
-        return web.FileResponse('index.html')
-    return web.Response(text='index.html not found', status=404)
-
-async def send_ws_state(uid: int):
-    ws = active_ws.get(uid)
-    if not ws or ws.closed:
-        return
-    pro_until, trial_used, daily_chats, last_reset = get_sub_status(uid)
-    now = int(time.time())
-    is_pro = pro_until > now
-    reset_in = max(0, 86400 - (now - last_reset))
-    await ws.send_json({
-        'type': 'state',
-        'online': len(active_ws),
-        'is_pro': is_pro,
-        'pro_until': pro_until,
-        'trial_used': bool(trial_used),
-        'chats_left': 999 if is_pro else max(0, 20 - daily_chats),
-        'reset_in': reset_in
-    })
-
-async def broadcast_online():
-    count = len(active_ws)
-    for ws in list(active_ws.values()):
-        if not ws.closed:
-            try:
-                await ws.send_json({'type': 'online', 'count': count})
-            except Exception:
-                pass
-
-async def disconnect_pair(uid: int, notify_partner: bool = True):
-    partner_id = chat_pairs.pop(uid, None)
-    if partner_id:
-        chat_pairs.pop(partner_id, None)
-        if notify_partner and partner_id in active_ws and not active_ws[partner_id].closed:
-            try:
-                await active_ws[partner_id].send_json({'type': 'partner_left'})
-            except Exception:
-                pass
-
-async def handle_ws(request):
-    ws = web.WebSocketResponse()
-    await ws.prepare(request)
-    uid = None
-    try:
-        async for msg in ws:
-            if msg.type == web.WSMsgType.TEXT:
-                data = json.loads(msg.data)
-                action = data.get('action')
-                if action == 'init':
-                    uid = int(data.get('user_id', 0))
-                    if uid:
-                        active_ws[uid] = ws
-                        await send_ws_state(uid)
-                        await broadcast_online()
-                elif action == 'find' and uid:
-                    await disconnect_pair(uid, notify_partner=True)
-                    if uid in waiting_queue:
-                        waiting_queue.remove(uid)
-                    pro_until, _, daily_chats, last_reset = get_sub_status(uid)
-                    now = int(time.time())
-                    if pro_until <= now and daily_chats >= 20:
-                        await ws.send_json({'type': 'limit_reached', 'reset_in': max(0, 86400 - (now - last_reset))})
-                        continue
-                    partner_id = None
-                    while waiting_queue:
-                        cand = waiting_queue.pop(0)
-                        if cand != uid and cand in active_ws and not active_ws[cand].closed:
-                            partner_id = cand
-                            break
-                    if partner_id:
-                        chat_pairs[uid] = partner_id
-                        chat_pairs[partner_id] = uid
-                        for p in (uid, partner_id):
-                            pu, _, dc, _ = get_sub_status(p)
-                            if pu <= now:
-                                cursor.execute('UPDATE users SET daily_chats = ? WHERE user_id = ?', (dc + 1, p))
-                        conn.commit()
-                        await send_ws_state(uid)
-                        await send_ws_state(partner_id)
-                        await ws.send_json({'type': 'matched'})
-                        await active_ws[partner_id].send_json({'type': 'matched'})
-                    else:
-                        waiting_queue.append(uid)
-                        await ws.send_json({'type': 'searching'})
-                elif action == 'message' and uid:
-                    text = str(data.get('text', '')).strip()
-                    partner_id = chat_pairs.get(uid)
-                    if text and partner_id and partner_id in active_ws and not active_ws[partner_id].closed:
-                        await active_ws[partner_id].send_json({'type': 'message', 'text': text})
-                elif action == 'stop' and uid:
-                    if uid in waiting_queue:
-                        waiting_queue.remove(uid)
-                    await disconnect_pair(uid, notify_partner=True)
-                    await send_ws_state(uid)
-                elif action == 'activate_trial' and uid:
-                    _, trial_used, _, _ = get_sub_status(uid)
-                    if trial_used == 0:
-                        pro_until = int(time.time()) + 3 * 86400
-                        cursor.execute('UPDATE users SET pro_until = ?, trial_used = 1 WHERE user_id = ?', (pro_until, uid))
-                        conn.commit()
-                        await ws.send_json({'type': 'trial_activated'})
-                    await send_ws_state(uid)
-                elif action == 'buy_pro' and uid:
-                    plan = data.get('plan', '1m')
-                    plans = {
-                        '1m': ('PRO-подписка на 1 месяц', 'Безлимитное общение в чат-рулетке 1 на 1 на 30 дней', 19900),
-                        '6m': ('PRO-подписка на 6 месяцев', 'Безлимитное общение в чат-рулетке 1 на 1 на 180 дней', 49900),
-                        '1y': ('PRO-подписка на 1 год', 'Безлимитное общение в чат-рулетке 1 на 1 на 365 дней', 79900),
-                    }
-                    if plan in plans:
-                        title, desc, amount = plans[plan]
-                        try:
-                            await bot.send_invoice(
-                                chat_id=uid,
-                                title=title,
-                                description=desc,
-                                payload=f'paypro_{plan}_{uid}',
-                                provider_token=PROVIDER_TOKEN,
-                                currency='RUB',
-                                prices=[LabeledPrice(label=title, amount=amount)]
-                            )
-                            await ws.send_json({'type': 'invoice_sent'})
-                        except Exception as e:
-                            logging.error(f'Invoice error: {e}')
-    finally:
-        if uid:
-            if uid in waiting_queue:
-                waiting_queue.remove(uid)
-            await disconnect_pair(uid, notify_partner=True)
-            active_ws.pop(uid, None)
-            await broadcast_online()
-    return ws
-
-web_app = web.Application()
-web_app.router.add_get('/', handle_index)
-web_app.router.add_get('/ws', handle_ws)
-
-async def send_delayed_welcome(user_id: int):
+async def delayed_welcome_message(user_id: int):
     await asyncio.sleep(120)
     cursor.execute('SELECT COUNT(*) FROM messages WHERE target_id = ?', (user_id,))
     row = cursor.fetchone()
-    if row and row[0] > 0:
-        return
-    try:
-        await bot.send_message(
-            user_id,
-            text='💌 <b>Новое сообщение от тайного собеседника!</b>\n\n«👋 Привет! Я твой первый анонимный собеседник. Скорее выложи свою ссылку в сторис или отправь друзьям — уже через пару минут тебе начнут прилетать честные вопросы и признания!»',
-            parse_mode='HTML'
-        )
-    except Exception:
-        pass
+    if row and row[0] == 0:
+        try:
+            await bot.send_message(
+                user_id,
+                text='💌 <b>Новое сообщение от тайного собеседника!</b>\n\n«👋 Привет! Я твой первый анонимный собеседник. Скорее выложи свою ссылку в сторис или отправь друзьям — уже через пару минут тебе начнут прилетать честные вопросы и признания!»',
+                parse_mode='HTML'
+            )
+        except Exception:
+            pass
 
 async def send_personal_link(message: types.Message, user_id: int):
     bot_info = await bot.get_me()
@@ -342,13 +176,170 @@ async def deliver_to_target(message: types.Message, target_id: int, msg_db_id: i
     await bot.send_message(target_id, '💌 <b>Тебе пришло новое анонимное сообщение!</b>', parse_mode='HTML')
     await message.copy_to(chat_id=target_id, reply_markup=kb)
 
+# --- HTTPS API ДЛЯ MINI APP ---
+waiting_queue = []
+active_pairs = {}
+inbox_messages = {}
+partner_left_flags = set()
+online_seen = {}
+
+def get_online_count() -> int:
+    now = time.time()
+    stale = [uid for uid, ts in online_seen.items() if now - ts > 20]
+    for uid in stale:
+        online_seen.pop(uid, None)
+        if uid in waiting_queue:
+            waiting_queue.remove(uid)
+    return max(1, len(online_seen))
+
+def build_user_state(user_id: int) -> dict:
+    register_user(user_id)
+    online_seen[user_id] = time.time()
+    pro_until, trial_used, chats_used, window_start = get_sub_status(user_id)
+    now = int(time.time())
+    if now - window_start >= 86400:
+        chats_used = 0
+        cursor.execute('UPDATE users SET chats_used = 0, window_start = ? WHERE user_id = ?', (now, user_id))
+        conn.commit()
+    is_pro = pro_until > now
+    remaining = 999 if is_pro else max(0, 20 - chats_used)
+    return {
+        'online': get_online_count(),
+        'is_pro': is_pro,
+        'remaining': remaining,
+        'can_trial': (not is_pro and trial_used == 0)
+    }
+
+async def handle_index(request):
+    return web.FileResponse('index.html')
+
+async def api_init(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    return web.json_response(build_user_state(uid))
+
+async def api_trial(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    register_user(uid)
+    _, trial_used, _, _ = get_sub_status(uid)
+    if trial_used == 1:
+        return web.json_response({'ok': False, 'error': 'Пробный период уже использован!'})
+    pro_until = int(time.time()) + 3 * 86400
+    cursor.execute('UPDATE users SET pro_until = ?, trial_used = 1 WHERE user_id = ?', (pro_until, uid))
+    conn.commit()
+    res = build_user_state(uid)
+    res['ok'] = True
+    return web.json_response(res)
+
+async def api_search(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    state = build_user_state(uid)
+    if not state['is_pro'] and state['remaining'] <= 0:
+        state['error'] = 'Лимит 20 диалогов на 24 часа исчерпан! Оформите PRO для безлимита.'
+        return web.json_response(state)
+    if uid in active_pairs:
+        state['matched'] = True
+        return web.json_response(state)
+    partner_left_flags.discard(uid)
+    inbox_messages[uid] = []
+    if uid not in waiting_queue:
+        waiting_queue.append(uid)
+    if len(waiting_queue) >= 2:
+        u1 = waiting_queue.pop(0)
+        u2 = waiting_queue.pop(0)
+        if u1 != u2:
+            active_pairs[u1] = u2
+            active_pairs[u2] = u1
+            for p_id in (u1, u2):
+                pro_until, _, c_used, _ = get_sub_status(p_id)
+                if pro_until <= int(time.time()):
+                    cursor.execute('UPDATE users SET chats_used = ? WHERE user_id = ?', (c_used + 1, p_id))
+            conn.commit()
+            state = build_user_state(uid)
+            state['matched'] = True
+            return web.json_response(state)
+    state['matched'] = False
+    return web.json_response(state)
+
+async def api_send(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    text = str(body.get('text', '')).strip()
+    online_seen[uid] = time.time()
+    partner_id = active_pairs.get(uid)
+    if not partner_id:
+        return web.json_response({'closed': True})
+    if text:
+        inbox_messages.setdefault(partner_id, []).append(text)
+    return web.json_response({'ok': True})
+
+async def api_poll(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    state = build_user_state(uid)
+    state['matched'] = uid in active_pairs
+    state['messages'] = inbox_messages.pop(uid, [])
+    state['partner_left'] = uid in partner_left_flags
+    if state['partner_left']:
+        partner_left_flags.discard(uid)
+    return web.json_response(state)
+
+async def api_stop(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    if uid in waiting_queue:
+        waiting_queue.remove(uid)
+    partner_id = active_pairs.pop(uid, None)
+    if partner_id:
+        active_pairs.pop(partner_id, None)
+        partner_left_flags.add(partner_id)
+    return web.json_response({'ok': True})
+
+async def api_invoice(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    plan = body.get('plan', '1m')
+    plans = {
+        '1m': ('PRO-подписка на 1 месяц', 'Безлимитное общение в анонимном чате 1 на 1 на 30 дней', 19900),
+        '6m': ('PRO-подписка на 6 месяцев', 'Безлимитное общение в анонимном чате 1 на 1 на 180 дней', 49900),
+        '1y': ('PRO-подписка на 1 год', 'Безлимитное общение в анонимном чате 1 на 1 на 365 дней', 79900),
+    }
+    if plan in plans and uid:
+        title, desc, amount = plans[plan]
+        try:
+            await bot.send_invoice(
+                chat_id=uid,
+                title=title,
+                description=desc,
+                payload=f'paypro_{plan}_{uid}',
+                provider_token=PROVIDER_TOKEN,
+                currency='RUB',
+                prices=[LabeledPrice(label=title, amount=amount)]
+            )
+        except Exception as e:
+            logging.error(f'MiniApp invoice error: {e}')
+    return web.json_response({'ok': True})
+
+web_app = web.Application()
+web_app.router.add_get('/', handle_index)
+web_app.router.add_post('/api/init', api_init)
+web_app.router.add_post('/api/trial', api_trial)
+web_app.router.add_post('/api/search', api_search)
+web_app.router.add_post('/api/send', api_send)
+web_app.router.add_post('/api/poll', api_poll)
+web_app.router.add_post('/api/stop', api_stop)
+web_app.router.add_post('/api/invoice', api_invoice)
+
+# --- КОМАНДЫ И ОБРАБОТЧИКИ БОТА ---
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
     is_new = register_user(message.from_user.id)
     if is_new:
-        asyncio.create_task(send_delayed_welcome(message.from_user.id))
+        asyncio.create_task(delayed_welcome_message(message.from_user.id))
     parts = message.text.split(maxsplit=1)
-    args = parts[1].strip() if len(parts) > 1 else ''
+    args = parts[1] if len(parts) > 1 else None
     if args and args.isdigit():
         target_id = int(args)
         if target_id == message.from_user.id:
@@ -599,7 +590,7 @@ async def process_hint_request(callback: types.CallbackQuery):
     if not row:
         await callback.answer('Сообщение не найдено.', show_alert=True)
         return
-    sender_id, target_id, is_prot = row
+    sender_id, target_id, is_prot = row[0], row[1], row[2]
     if is_prot == 1 or is_pair_protected(sender_id, target_id):
         await callback.message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
         await callback.answer()
@@ -631,7 +622,7 @@ async def process_reveal_request(callback: types.CallbackQuery):
     if not row:
         await callback.answer('Сообщение не найдено.', show_alert=True)
         return
-    sender_id, target_id, is_prot = row
+    sender_id, target_id, is_prot = row[0], row[1], row[2]
     if is_prot == 1 or is_pair_protected(sender_id, target_id):
         await callback.message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
         await callback.answer()
@@ -796,7 +787,7 @@ async def cmd_admin(message: types.Message):
         '📊 <b>Панель администратора</b>\n',
         f'👥 Всего пользователей: <b>{total_users}</b>',
         f'💌 Всего анонимных сообщений: <b>{total_msgs}</b>',
-        f'🟢 Онлайн в Mini App сейчас: <b>{len(active_ws)}</b>',
+        f'🟢 Онлайн в Mini App сейчас: <b>{get_online_count()}</b>',
         f'👑 Активных PRO-подписок: <b>{active_pro}</b> (триалов выдано: {trials_used})',
         f'💰 Общая выручка: <b>{total_rev} ₽</b>\n',
         '<b>Детализация оплат:</b>'
