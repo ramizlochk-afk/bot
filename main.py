@@ -346,6 +346,210 @@ async def api_invoice(request):
         except Exception as e:
             logging.error(f'MiniApp invoice error: {e}')
     return web.json_response({'ok': True})
+# --- РАСШИРЕННЫЙ API: ПРОФИЛЬ, ДРУЗЬЯ, КОМНАТЫ И ИГРЫ ---
+rooms_data = {
+    'general': {'title': '🔥 Общий чат без границ', 'messages': [], 'users': {}},
+    'dating':  {'title': '💘 Знакомства и флирт', 'messages': [], 'users': {}},
+    'night':   {'title': '🌙 Полуночники', 'messages': [], 'users': {}}
+}
+bottle_room = {
+    'players': {},      # uid -> {'name': str, 'gender': str, 'ts': float}
+    'angle': 0,
+    'spinner_id': None,
+    'target_id': None,
+    'pending_offer': None, # {'from_id', 'from_name', 'to_id', 'action', 'emoji'}
+    'last_anim': None      # {'id', 'from_name', 'to_name', 'action', 'emoji'}
+}
+ttt_queue = []
+ttt_games = {}          # game_id -> {'p1', 'p2', 'board': ['']*9, 'turn', 'winner'}
+user_ttt = {}           # uid -> game_id
+
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS profiles_ext (
+    user_id INTEGER PRIMARY KEY,
+    nickname TEXT DEFAULT '',
+    gender TEXT DEFAULT 'M',
+    age_group TEXT DEFAULT '18-25',
+    invisible INTEGER DEFAULT 0,
+    chats_count INTEGER DEFAULT 0,
+    likes INTEGER DEFAULT 0,
+    dislikes INTEGER DEFAULT 0,
+    xp INTEGER DEFAULT 0
+)
+''')
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS friends (
+    user_id INTEGER,
+    friend_id INTEGER,
+    friend_name TEXT,
+    PRIMARY KEY (user_id, friend_id)
+)
+''')
+conn.commit()
+
+def get_ext_profile(uid: int) -> dict:
+    cursor.execute('SELECT nickname, gender, age_group, invisible, chats_count, likes, dislikes, xp FROM profiles_ext WHERE user_id = ?', (uid,))
+    row = cursor.fetchone()
+    if not row:
+        nick = f'Аноним #{str(uid)[-4:]}'
+        cursor.execute('INSERT INTO profiles_ext (user_id, nickname) VALUES (?, ?)', (uid, nick))
+        conn.commit()
+        return {'nickname': nick, 'gender': 'M', 'age_group': '18-25', 'invisible': 0, 'chats_count': 0, 'likes': 0, 'dislikes': 0, 'xp': 0}
+    return {
+        'nickname': row[0] or f'Аноним #{str(uid)[-4:]}',
+        'gender': row[1], 'age_group': row[2], 'invisible': row[3],
+        'chats_count': row[4], 'likes': row[5], 'dislikes': row[6], 'xp': row[7]
+    }
+
+async def api_profile(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    action = body.get('action', 'get')
+    prof = get_ext_profile(uid)
+    if action == 'save':
+        nick = str(body.get('nickname', prof['nickname']))[:24].strip() or prof['nickname']
+        gender = body.get('gender', prof['gender'])
+        age_group = body.get('age_group', prof['age_group'])
+        invisible = int(bool(body.get('invisible', prof['invisible'])))
+        cursor.execute('UPDATE profiles_ext SET nickname=?, gender=?, age_group=?, invisible=? WHERE user_id=?', (nick, gender, age_group, invisible, uid))
+        conn.commit()
+        prof = get_ext_profile(uid)
+    elif action == 'rate':
+        target_id = int(body.get('target_id', 0))
+        if target_id:
+            get_ext_profile(target_id)
+            if body.get('like'):
+                cursor.execute('UPDATE profiles_ext SET likes = likes + 1, xp = xp + 5 WHERE user_id = ?', (target_id,))
+            else:
+                cursor.execute('UPDATE profiles_ext SET dislikes = dislikes + 1 WHERE user_id = ?', (target_id,))
+            conn.commit()
+    elif action == 'add_friend':
+        target_id = int(body.get('target_id', 0))
+        if target_id:
+            t_prof = get_ext_profile(target_id)
+            cursor.execute('INSERT OR IGNORE INTO friends (user_id, friend_id, friend_name) VALUES (?, ?, ?)', (uid, target_id, t_prof['nickname']))
+            conn.commit()
+    cursor.execute('SELECT friend_id, friend_name FROM friends WHERE user_id = ?', (uid,))
+    friends_list = [{'id': r[0], 'name': r[1]} for r in cursor.fetchall()]
+    return web.json_response({'ok': True, 'profile': prof, 'friends': friends_list})
+
+async def api_rooms(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    action = body.get('action', 'list')
+    room_id = body.get('room_id', 'general')
+    prof = get_ext_profile(uid)
+    now = time.time()
+    for r in rooms_data.values():
+        r['users'] = {u: ts for u, ts in r['users'].items() if now - ts < 25}
+    if action == 'list':
+        summary = [{'id': k, 'title': v['title'], 'online': len(v['users'])} for k, v in rooms_data.items()]
+        return web.json_response({'rooms': summary})
+    room = rooms_data.get(room_id, rooms_data['general'])
+    if not prof['invisible']:
+        room['users'][uid] = now
+    if action == 'send':
+        txt = str(body.get('text', '')).strip()[:300]
+        if txt:
+            room['messages'].append({'uid': uid, 'name': prof['nickname'], 'text': txt, 'ts': int(now)})
+            room['messages'] = room['messages'][-40:]
+            cursor.execute('UPDATE profiles_ext SET xp = xp + 1 WHERE user_id = ?', (uid,))
+            conn.commit()
+    return web.json_response({'messages': room['messages'][-30:], 'online': len(room['users'])})
+
+async def api_bottle(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    action = body.get('action', 'state')
+    prof = get_ext_profile(uid)
+    now = time.time()
+    bottle_room['players'] = {u: p for u, p in bottle_room['players'].items() if now - p['ts'] < 25}
+    bottle_room['players'][uid] = {'name': prof['nickname'], 'gender': prof['gender'], 'ts': now}
+    p_ids = list(bottle_room['players'].keys())
+    if not bottle_room['spinner_id'] or bottle_room['spinner_id'] not in p_ids:
+        bottle_room['spinner_id'] = p_ids[0] if p_ids else uid
+
+    if action == 'spin' and uid == bottle_room['spinner_id'] and len(p_ids) >= 2:
+        others = [x for x in p_ids if x != uid]
+        idx = int(now * 1000) % len(others)
+        target = others[idx]
+        bottle_room['target_id'] = target
+        bottle_room['angle'] += 720 + (idx * 90) + 45
+        bottle_room['pending_offer'] = None
+    elif action == 'offer' and uid == bottle_room['spinner_id'] and bottle_room['target_id']:
+        bottle_room['pending_offer'] = {
+            'from_id': uid,
+            'from_name': prof['nickname'],
+            'to_id': bottle_room['target_id'],
+            'action': body.get('act_name', 'Поцеловать в щёку'),
+            'emoji': body.get('emoji', '😘')
+        }
+    elif action == 'respond' and bottle_room['pending_offer'] and bottle_room['pending_offer']['to_id'] == uid:
+        off = bottle_room['pending_offer']
+        if body.get('accept'):
+            bottle_room['last_anim'] = {
+                'id': int(now * 1000),
+                'from_name': off['from_name'],
+                'to_name': prof['nickname'],
+                'action': off['action'],
+                'emoji': off['emoji']
+            }
+            cursor.execute('UPDATE profiles_ext SET xp = xp + 3 WHERE user_id IN (?, ?)', (off['from_id'], uid))
+            conn.commit()
+        bottle_room['spinner_id'] = uid
+        bottle_room['target_id'] = None
+        bottle_room['pending_offer'] = None
+
+    return web.json_response({
+        'players': [{'id': k, 'name': v['name'], 'gender': v['gender']} for k, v in bottle_room['players'].items()],
+        'angle': bottle_room['angle'],
+        'spinner_id': bottle_room['spinner_id'],
+        'target_id': bottle_room['target_id'],
+        'pending_offer': bottle_room['pending_offer'],
+        'last_anim': bottle_room['last_anim']
+    })
+
+async def api_ttt(request):
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    action = body.get('action', 'state')
+    if action == 'search':
+        if uid not in ttt_queue and uid not in user_ttt:
+            ttt_queue.append(uid)
+        if len(ttt_queue) >= 2:
+            p1, p2 = ttt_queue.pop(0), ttt_queue.pop(0)
+            gid = f'{p1}_{p2}_{int(time.time())}'
+            ttt_games[gid] = {'p1': p1, 'p2': p2, 'board': [''] * 9, 'turn': p1, 'winner': None}
+            user_ttt[p1] = gid
+            user_ttt[p2] = gid
+    elif action == 'move':
+        gid = user_ttt.get(uid)
+        g = ttt_games.get(gid)
+        cell = int(body.get('cell', -1))
+        if g and not g['winner'] and g['turn'] == uid and 0 <= cell <= 8 and g['board'][cell] == '':
+            mark = 'X' if uid == g['p1'] else 'O'
+            g['board'][cell] = mark
+            wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+            if any(g['board'][a] == g['board'][b] == g['board'][c] == mark for a,b,c in wins):
+                g['winner'] = uid
+                cursor.execute('UPDATE profiles_ext SET xp = xp + 10 WHERE user_id = ?', (uid,))
+                conn.commit()
+            elif '' not in g['board']:
+                g['winner'] = 'draw'
+            else:
+                g['turn'] = g['p2'] if uid == g['p1'] else g['p1']
+    elif action == 'leave':
+        if uid in ttt_queue:
+            ttt_queue.remove(uid)
+        gid = user_ttt.pop(uid, None)
+        if gid and gid in ttt_games:
+            g = ttt_games.pop(gid)
+            other = g['p2'] if uid == g['p1'] else g['p1']
+            user_ttt.pop(other, None)
+
+    gid = user_ttt.get(uid)
+    g = ttt_games.get(gid)
+    return web.json_response({'in_game': bool(g), 'searching': uid in ttt_queue, 'game': g})
 
 web_app = web.Application()
 web_app.router.add_get('/', handle_index)
@@ -356,6 +560,10 @@ web_app.router.add_post('/api/send', api_send)
 web_app.router.add_post('/api/poll', api_poll)
 web_app.router.add_post('/api/stop', api_stop)
 web_app.router.add_post('/api/invoice', api_invoice)
+web_app.router.add_post('/api/profile', api_profile)
+web_app.router.add_post('/api/rooms', api_rooms)
+web_app.router.add_post('/api/bottle', api_bottle)
+web_app.router.add_post('/api/ttt', api_ttt)
 
 # --- КОМАНДЫ И ОБРАБОТЧИКИ БОТА ---
 @dp.message(CommandStart())
