@@ -284,18 +284,18 @@ if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
 renderPalettes();
 }
 function renderPalettes() {
-const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
-fBox.innerHTML = ''; pBox.innerHTML = '';
-PALETTES.forEach(p => {
-const el = document.createElement('div');
-el.className = 'pal-card' + (curPal === p.id ? ' active' : '');
-el.style.background = p.surf;
-const lock = (p.pro && !isProUser) ? '🔒' : '';
-el.innerHTML = <div class="pal-top"><span style="font-size:11px;margin-right:auto;">${lock}</span><span class="pal-pill" style="background:${p.acc};"></span></div><div class="pal-name">${p.name}</div>;
-el.onclick = () => applyPalette(p.id);
-(p.pro ? pBox : fBox).appendChild(el);
-});
-}
+    const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
+    fBox.innerHTML = ''; pBox.innerHTML = '';
+    PALETTES.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'pal-card' + (curPal === p.id ? ' active' : '');
+      el.style.background = p.surf;
+      const lock = (p.pro && !isProUser) ? '🔒' : '';
+      el.innerHTML = '<div class="pal-top"><span style="font-size:11px;margin-right:auto;">' + lock + '</span><span class="pal-pill" style="background:' + p.acc + ';"></span></div><div class="pal-name">' + p.name + '</div>';
+      el.onclick = () => applyPalette(p.id);
+      (p.pro ? pBox : fBox).appendChild(el);
+    });
+  }
 function switchTab(name) {
 curTab = name;
 ['Menu','Rooms','Games','Profile'].forEach(t => {
