@@ -614,6 +614,12 @@ web_app.router.add_post('/api/profile', api_profile)
 web_app.router.add_post('/api/rooms', api_rooms)
 web_app.router.add_post('/api/bottle', api_bottle)
 web_app.router.add_post('/api/ttt', api_ttt)
+os.makedirs('music', exist_ok=True)
+async def api_music_list(request):
+    files = sorted([f for f in os.listdir('music') if f.lower().endswith('.mp3')])
+    return web.json_response({'ok': True, 'tracks': files})
+web_app.router.add_get('/api/music', api_music_list)
+web_app.router.add_static('/music', 'music')
 web_app.router.add_post('/api/tree', api_tree)
 
 # --- КОМАНДЫ И ОБРАБОТЧИКИ БОТА ---

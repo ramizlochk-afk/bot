@@ -271,7 +271,7 @@
     <p id="wishText" style="font-size:13px;margin-top:4px;"></p>
   </div>
 </div>
-<div> class="content hidden" id="tabGames">
+<div class="content hidden" id="tabGames">
   <div id="gamesLobby" style="display:flex;flex-direction:column;gap:10px;">
     <h2 style="font-size:19px;">🎮 Мини-игры</h2>
     <div class="sec-box santa-hat" style="cursor:pointer;" onclick="openGame('bottle')">
@@ -509,59 +509,57 @@
   }
   drawSnow();
 
-  const TRACKS = [
-    { name: 'Jingle Bells', notes: [330,330,330,0,330,330,330,0,330,392,262,294,330,0,349,349,349,349,349,330,330,330,392,392,349,294,262] },
-    { name: 'А4 — Новогодняя (Synth)', notes: [440,523,659,587,523,440,392,440,523,659,784,659,523,440] },
-    { name: 'В лесу родилась ёлочка', notes: [262,440,440,392,440,349,262,262,262,440,440,466,392,523] },
-    { name: 'We Wish You a Merry Christmas', notes: [262,349,349,392,349,330,294,294,294,392,392,440,392,349,330,262] },
-    { name: 'Carol of the Bells', notes: [330,294,330,262,330,294,330,262,330,294,330,262] },
-    { name: 'Last Christmas (Lo-Fi)', notes: [330,330,294,220,330,330,349,294,247,262,294,330,294,262] },
-    { name: 'Пять минут', notes: [392,440,494,523,494,440,392,330,349,392,440,392] },
-    { name: 'Снежинка', notes: [330,392,440,523,494,440,392,330,294,330,392] },
-    { name: 'Новый год к нам мчится', notes: [440,440,523,440,392,349,392,440,523,587,523,440] },
-    { name: 'Зимний Чилл-Бит', notes: [262,330,392,494,523,494,392,330] }
-  ];
+    let MP3_LIST = [];
   let musicOn = localStorage.getItem('bg_music') === '1';
   let trackIdx = parseInt(localStorage.getItem('bg_track') || '0', 10);
-  let audioCtx = null, musicTimer = null, noteStep = 0;
+  const bgAudioEl = new Audio();
+  bgAudioEl.loop = true;
 
-  function startMusicLoop() {
-    stopMusicLoop();
-    if (!musicOn) return;
+  async function initMusicList() {
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const tr = TRACKS[trackIdx] || TRACKS[0];
-      musicTimer = setInterval(() => {
-        if (!musicOn) return;
-        const freq = tr.notes[noteStep % tr.notes.length];
-        noteStep++;
-        if (freq > 0) {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
-          osc.connect(gain); gain.connect(audioCtx.destination);
-          osc.start(); osc.stop(audioCtx.currentTime + 0.29);
-        }
-      }, 320);
+      const r = await fetch('/api/music');
+      const d = await r.json();
+      MP3_LIST = d.tracks || [];
+      const sel = document.getElementById('trackSelect');
+      if (MP3_LIST.length) {
+        sel.innerHTML = MP3_LIST.map((f, i) => '<option value="' + i + '">' + (i + 1) + '. ' + f.replace(/\.mp3$/i, '') + '</option>').join('');
+        if (trackIdx >= MP3_LIST.length) trackIdx = 0;
+        sel.value = String(trackIdx);
+        document.getElementById('trackTitle').textContent = MP3_LIST[trackIdx].replace(/\.mp3$/i, '');
+      } else {
+        sel.innerHTML = '<option value="0">Загрузи .mp3 в папку /app/music</option>';
+        document.getElementById('trackTitle').textContent = 'Нет загруженных MP3';
+      }
     } catch (e) {}
   }
-  function stopMusicLoop() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+
+  function startMusicLoop() {
+    if (!musicOn || !MP3_LIST.length) return;
+    const file = MP3_LIST[trackIdx] || MP3_LIST[0];
+    const src = '/music/' + encodeURIComponent(file);
+    if (!bgAudioEl.src.endsWith(encodeURIComponent(file))) bgAudioEl.src = src;
+    bgAudioEl.volume = 0.5;
+    bgAudioEl.play().catch(() => {});
+  }
+
+  function stopMusicLoop() { try { bgAudioEl.pause(); } catch (e) {} }
+
   function toggleBgMusic(on) {
     musicOn = on;
     localStorage.setItem('bg_music', on ? '1' : '0');
     if (on) startMusicLoop(); else stopMusicLoop();
   }
+
   function changeTrack(idx) {
     trackIdx = parseInt(idx, 10) || 0;
-    noteStep = 0;
     localStorage.setItem('bg_track', String(trackIdx));
-    document.getElementById('trackTitle').textContent = (TRACKS[trackIdx] || TRACKS[0]).name;
+    if (MP3_LIST[trackIdx]) {
+      document.getElementById('trackTitle').textContent = MP3_LIST[trackIdx].replace(/\.mp3$/i, '');
+    }
     if (musicOn) startMusicLoop();
   }
+  initMusicList();
+
 
   const PALETTES = [
     { id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
