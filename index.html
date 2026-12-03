@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Анонимный чат 1 на 1</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cloudflare.com"></script>
 <style>
   :root {
     --bg: #0c0a0e;
@@ -256,126 +257,21 @@
 
 <div class="content hidden" id="tabTree">
   <div style="display:flex;justify-content:space-between;align-items:center;">
-    <h2 style="font-size:19px;">🎄 Наша ёлка</h2>
+    <h2 style="font-size:19px;">🎄 Наша 3D-ёлка</h2>
     <span class="badge">Игрушек: <b id="toysCount">0</b></span>
   </div>
 
-  <div class="square-scene" id="squareScene" style="height:475px;background:linear-gradient(180deg,#0b132b 0%,#1c2541 48%,#cbd5e1 49%,#f8fafc 100%);">
-    <!-- Звёздное небо и луна -->
-    <div class="moon-glow" style="top:16px;right:20px;width:40px;height:40px;"></div>
-    <div style="position:absolute;top:18px;left:20px;font-size:12px;letter-spacing:5px;opacity:0.8;">✦ ✧ ✦</div>
-
-    <!-- Зимняя площадь: домики, оранжерея и фонари (как на референсе) -->
-    <svg viewBox="0 0 400 260" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;">
-      <!-- Снежный горизонт площади -->
-      <path d="M0 142 Q200 132 400 142 L400 260 L0 260 Z" fill="#e2e8f0"/>
-      <path d="M0 165 Q180 155 400 168 L400 260 L0 260 Z" fill="#f8fafc"/>
-
-      <!-- Левая оранжерея / павильон -->
-      <polygon points="10,145 10,115 75,102 115,118 115,145" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-      <polygon points="14,117 75,105 75,142 14,142" fill="#334155" opacity="0.85"/>
-      <line x1="34" y1="113" x2="34" y2="142" stroke="#64748b" stroke-width="1"/>
-      <line x1="54" y1="109" x2="54" y2="142" stroke="#64748b" stroke-width="1"/>
-      <!-- Тёплый свет внутри павильона -->
-      <rect x="20" y="124" width="10" height="12" fill="#fbbf24" opacity="0.65"/>
-      <rect x="40" y="122" width="10" height="14" fill="#fbbf24" opacity="0.65"/>
-      <rect x="60" y="120" width="10" height="16" fill="#fbbf24" opacity="0.65"/>
-
-      <!-- Правый деревянный домик с вывеской и светящимися окнами -->
-      <polygon points="285,146 285,92 340,70 395,92 395,146" fill="#451a03"/>
-      <polygon points="278,94 340,66 402,94 396,99 340,73 284,99" fill="#f8fafc"/>
-      <rect x="302" y="102" width="18" height="18" rx="2" fill="#fef08a"/>
-      <rect x="360" y="102" width="18" height="18" rx="2" fill="#fef08a"/>
-      <rect x="322" y="124" width="38" height="11" rx="2" fill="#78350f" stroke="#f59e0b" stroke-width="1"/>
-
-      <!-- Левый уличный фонарь с тёплым свечением -->
-      <circle cx="96" cy="108" r="18" fill="#fef08a" opacity="0.22"/>
-      <rect x="94" y="114" width="4" height="48" fill="#0f172a"/>
-      <polygon points="88,162 104,162 100,154 92,154" fill="#0f172a"/>
-      <polygon points="89,104 103,104 100,115 92,115" fill="#fef08a" stroke="#0f172a" stroke-width="1.5"/>
-      <polygon points="87,104 96,97 105,104" fill="#0f172a"/>
-
-      <!-- Правый уличный фонарь с тёплым свечением -->
-      <circle cx="304" cy="108" r="18" fill="#fef08a" opacity="0.22"/>
-      <rect x="302" y="114" width="4" height="48" fill="#0f172a"/>
-      <polygon points="296,162 312,162 308,154 300,154" fill="#0f172a"/>
-      <polygon points="297,104 311,104 308,115 300,115" fill="#fef08a" stroke="#0f172a" stroke-width="1.5"/>
-      <polygon points="295,104 304,97 313,104" fill="#0f172a"/>
-    </svg>
-
-    <!-- Большая объёмная 3D-ёлка с золотыми и серебряными лентами (в центре) -->
-    <div class="tree-center" id="treeCanvas" style="width:295px;height:415px;bottom:22px;z-index:4;">
-      <svg viewBox="0 0 260 360" width="100%" height="100%">
-        <defs>
-          <linearGradient id="pineDark" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#15803d"/>
-            <stop offset="50%" stop-color="#064e3b"/>
-            <stop offset="100%" stop-color="#022c22"/>
-          </linearGradient>
-          <linearGradient id="pineLight" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#22c55e"/>
-            <stop offset="45%" stop-color="#166534"/>
-            <stop offset="100%" stop-color="#052e16"/>
-          </linearGradient>
-          <linearGradient id="goldRibbon" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#b45309"/>
-            <stop offset="35%" stop-color="#fde047"/>
-            <stop offset="70%" stop-color="#eab308"/>
-            <stop offset="100%" stop-color="#78350f"/>
-          </linearGradient>
-          <linearGradient id="silverRibbon" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#64748b"/>
-            <stop offset="40%" stop-color="#ffffff"/>
-            <stop offset="80%" stop-color="#cbd5e1"/>
-            <stop offset="100%" stop-color="#475569"/>
-          </linearGradient>
-          <radialGradient id="star3D" cx="40%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#fef9c3"/><stop offset="60%" stop-color="#facc15"/><stop offset="100%" stop-color="#a16207"/>
-          </radialGradient>
-        </defs>
-
-        <!-- Тень под ёлкой и ствол -->
-        <ellipse cx="130" cy="346" rx="95" ry="12" fill="rgba(15,23,42,0.35)"/>
-        <rect x="114" y="312" width="32" height="34" rx="4" fill="#3b1d08"/>
-
-        <!-- Объёмные ярусы пушистой хвои с иголками -->
-        <path d="M130 205 L24 318 L48 312 L62 324 L92 315 L130 326 L168 315 L198 324 L212 312 L236 318 Z" fill="url(#pineDark)"/>
-        <path d="M130 155 L34 262 L58 256 L76 268 L104 259 L130 270 L156 259 L184 268 L202 256 L226 262 Z" fill="url(#pineLight)"/>
-        <path d="M130 108 L48 206 L70 201 L86 212 L110 204 L130 214 L150 204 L174 212 L190 201 L212 206 Z" fill="url(#pineDark)"/>
-        <path d="M130 66 L64 152 L84 148 L98 157 L116 150 L130 159 L144 150 L162 157 L176 148 L196 152 Z" fill="url(#pineLight)"/>
-        <path d="M130 28 L82 98 L98 95 L112 103 L130 97 L148 103 L162 95 L178 98 Z" fill="url(#pineDark)"/>
-
-        <!-- Массивные 3D-ленты (золотая и серебряная) по спирали -->
-        <path d="M90 88 Q130 108 170 92" stroke="url(#goldRibbon)" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <path d="M72 136 Q130 162 188 142" stroke="url(#silverRibbon)" stroke-width="6.5" fill="none" stroke-linecap="round"/>
-        <path d="M56 188 Q130 220 204 196" stroke="url(#goldRibbon)" stroke-width="8" fill="none" stroke-linecap="round"/>
-        <path d="M40 242 Q130 280 220 252" stroke="url(#silverRibbon)" stroke-width="7.5" fill="none" stroke-linecap="round"/>
-        <path d="M28 296 Q130 336 232 304" stroke="url(#goldRibbon)" stroke-width="9" fill="none" stroke-linecap="round"/>
-
-        <!-- Встроенные глянцевые 3D-шары на лентах -->
-        <circle cx="88" cy="142" r="6.5" fill="#ef4444"/><circle cx="86" cy="140" r="2" fill="#fff" opacity="0.7"/>
-        <circle cx="174" cy="146" r="6.5" fill="#facc15"/><circle cx="172" cy="144" r="2" fill="#fff" opacity="0.7"/>
-        <circle cx="102" cy="202" r="7.5" fill="#f8fafc"/><circle cx="100" cy="200" r="2.2" fill="#fff"/>
-        <circle cx="164" cy="206" r="7.5" fill="#ef4444"/><circle cx="162" cy="204" r="2.2" fill="#fff" opacity="0.7"/>
-        <circle cx="64" cy="256" r="8" fill="#facc15"/><circle cx="62" cy="254" r="2.4" fill="#fff" opacity="0.8"/>
-        <circle cx="196" cy="260" r="8" fill="#ef4444"/><circle cx="194" cy="258" r="2.4" fill="#fff" opacity="0.7"/>
-        <circle cx="48" cy="306" r="8.5" fill="#facc15"/><circle cx="46" cy="304" r="2.5" fill="#fff" opacity="0.8"/>
-        <circle cx="214" cy="312" r="8.5" fill="#facc15"/><circle cx="212" cy="310" r="2.5" fill="#fff" opacity="0.8"/>
-
-        <!-- Сияющая 3D-звезда на макушке -->
-        <polygon points="130,2 137,17 153,19 141,29 145,45 130,36 115,45 119,29 107,19 123,17" fill="url(#star3D)"/>
-      </svg>
-      <div id="toysLayer" style="position:absolute;inset:0;"></div>
-    </div>
+  <div id="threeBox" style="position:relative;width:100%;height:460px;border-radius:24px;overflow:hidden;border:1px solid rgba(255,255,255,0.16);box-shadow:0 18px 42px rgba(0,0,0,0.65);touch-action:none;cursor:grab;">
+    <div style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);padding:5px 12px;border-radius:14px;font-size:11px;color:#e2e8f0;pointer-events:none;z-index:5;">👆 Проведи пальцем, чтобы крутить 3D-ёлку</div>
   </div>
 
-  <button class="btn btn-primary" onclick="openToyModal()">✨ Повесить свою игрушку</button>
+  <button class="btn btn-primary" onclick="openToyModal()">✨ Повесить свою 3D-игрушку</button>
   <div id="toyWishCard" class="sec-box hidden" style="text-align:center;">
     <b id="wishAuthor" style="color:var(--accent);"></b>
     <p id="wishText" style="font-size:13px;margin-top:4px;"></p>
   </div>
 </div>
-<div class="content hidden" id="tabGames">
+
   <div id="gamesLobby" style="display:flex;flex-direction:column;gap:10px;">
     <h2 style="font-size:19px;">🎮 Мини-игры</h2>
     <div class="sec-box santa-hat" style="cursor:pointer;" onclick="openGame('bottle')">
