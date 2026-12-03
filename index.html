@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Анонимный чат 1 на 1</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-
+<script src="https://telegram.org"></script>
 <style>
   :root {
     --bg: #0c0a0e;
@@ -18,20 +17,65 @@
     --muted: #94a3b8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.25s; }
-  .header { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); background: var(--bg); z-index: 10; }
+  body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.25s; position: relative; }
+
+  #snowCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
+
+  .header { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); background: var(--bg); z-index: 15; position: relative; }
   .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 600; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-  .content { flex: 1; overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Новогодняя гирлянда */
+  .garland { display: flex; justify-content: space-around; align-items: flex-start; height: 18px; overflow: hidden; pointer-events: none; z-index: 14; margin-top: -2px; }
+  .bulb { width: 8px; height: 12px; border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%; animation: blink 1.6s infinite alternate; }
+  .bulb:nth-child(4n+1) { background: #ff4d6d; box-shadow: 0 2px 10px #ff4d6d; animation-delay: 0s; }
+  .bulb:nth-child(4n+2) { background: #ffd166; box-shadow: 0 2px 10px #ffd166; animation-delay: 0.4s; }
+  .bulb:nth-child(4n+3) { background: #06d6a0; box-shadow: 0 2px 10px #06d6a0; animation-delay: 0.8s; }
+  .bulb:nth-child(4n+4) { background: #4cc9f0; box-shadow: 0 2px 10px #4cc9f0; animation-delay: 1.2s; }
+  @keyframes blink { 0% { opacity: 0.45; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.12); } }
+
+  /* Новогодний колпак на угол */
+  .santa-hat { position: relative; }
+  .santa-hat::after { content: '🎅'; position: absolute; top: -13px; right: -8px; font-size: 20px; transform: rotate(18deg); pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+
+  .content { flex: 1; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; z-index: 5; }
   .center-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-  .card { background: radial-gradient(circle at top right, var(--accent-soft), var(--surface) 70%); border: 1px solid var(--border); border-radius: 22px; padding: 22px 18px; text-align: center; }
+  .card { background: radial-gradient(circle at top right, var(--accent-soft), var(--surface) 70%); border: 1px solid var(--border); border-radius: 22px; padding: 22px 18px; text-align: center; position: relative; }
   .card h1 { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
-  .card p { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 18px; }
-  .btn { width: 100%; padding: 13px; border-radius: 14px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s; margin-bottom: 8px; }
+  .card p { font-size: 13px; color: var(--muted); line-height: 1.45; margin-bottom: 22px; }
+
+  .btn { width: 100%; padding: 13px; border-radius: 14px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s; margin-bottom: 10px; position: relative; }
   .btn:active { transform: scale(0.98); }
   .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 4px 18px var(--accent-soft); }
   .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
   .btn-trial { background: linear-gradient(90deg, #10b981, #06b6d4); color: #04130d; }
+
+  /* Дед Мороз, облокотившийся на кнопку поиска */
+  .santa-btn-wrap { position: relative; margin-top: 14px; }
+  .santa-lounging { position: absolute; top: -26px; left: 14px; width: 78px; height: 34px; pointer-events: none; z-index: 6; }
+
+  /* Экран поиска с оленем */
+  #searchOverlay { position: fixed; inset: 0; background: radial-gradient(circle at top, #0f2027, #090d10 75%); z-index: 35; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px 20px 34px; transform: translateX(100%); transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+  #searchOverlay.open { transform: translateX(0); }
+  .sleigh-runner { position: absolute; top: 14%; left: -120px; font-size: 38px; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(255,215,0,0.4)); }
+  #searchOverlay.open .sleigh-runner { animation: sleighPull 1.4s ease-out forwards; }
+  @keyframes sleighPull { 0% { transform: translateX(115vw); } 100% { transform: translateX(-140px); } }
+
+  .ny-orb { width: 126px; height: 126px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.16), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 62px; box-shadow: 0 0 40px var(--accent-soft); transition: transform 0.35s, opacity 0.35s; }
+  .ny-orb.pop { transform: scale(0.75); opacity: 0.2; }
+  .gender-pills { display: flex; gap: 8px; background: rgba(255,255,255,0.06); padding: 5px; border-radius: 24px; margin-top: 18px; }
+  .g-pill { padding: 8px 18px; border-radius: 20px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+  .g-pill.active { background: #5eead4; color: #042f2e; }
+
+  /* Наша ёлка (площадь) */
+  .square-scene { position: relative; width: 100%; height: 390px; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #071326 0%, #102a4c 58%, #e2e8f0 59%, #f8fafc 100%); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  .moon-glow { position: absolute; top: 18px; right: 24px; width: 38px; height: 38px; border-radius: 50%; background: #fef08a; box-shadow: 0 0 24px #fef08a; }
+  .tree-center { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); width: 220px; height: 270px; z-index: 3; }
+  .toy-node { position: absolute; transform: translate(-50%, -50%); cursor: pointer; font-size: 22px; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.6)); transition: transform 0.2s; z-index: 5; }
+  .toy-node:active { transform: translate(-50%, -50%) scale(1.3); }
+  .snowman { position: absolute; left: 16px; bottom: 38px; font-size: 42px; z-index: 4; }
+  .kids-play { position: absolute; right: 14px; bottom: 36px; font-size: 28px; z-index: 4; }
+
   .sec-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 14px; }
   .sec-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; padding-left: 4px; }
   .seg-row { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; border: 1px solid var(--border); }
@@ -53,412 +97,567 @@
   .stat-tile small { font-size: 11px; color: var(--muted); }
   .row-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 14px; }
   .row-item:last-child { border-bottom: none; }
-  .bottom-nav { display: flex; background: var(--surface); border-top: 1px solid var(--border); padding: 6px 8px 16px; gap: 4px; }
-  .nav-btn { flex: 1; background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 6px 2px; border-radius: 12px; cursor: pointer; }
+
+  .bottom-nav { display: flex; background: var(--surface); border-top: 1px solid var(--border); padding: 6px 4px 16px; gap: 2px; z-index: 20; }
+  .nav-btn { flex: 1; background: transparent; border: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; padding: 6px 2px; border-radius: 12px; cursor: pointer; }
   .nav-btn.active { color: var(--accent); }
+  .nav-btn.tree-nav { color: #4ade80; font-weight: 800; }
   .nav-icon { font-size: 19px; }
+
   .msg { max-width: 78%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
   .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-  .msg.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-  .sys-msg { align-self: center; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 12px; text-align: center; }
-  .hidden { display: none !important; }
-</style>
-</head>
-<body>
-<div class="header">
-  <div class="badge"><span class="dot"></span> Онлайн: <span id="onlineCount">1</span></div>
-  <div class="badge" id="statusBadge">Загрузка...</div>
-</div>
+.msg.them { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.sys-msg { align-self: center; font-size: 12px; color: var(--muted); background: rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 12px; text-align: center; }
+.hidden { display: none !important; }
 
-<div class="content" id="tabMenu">
-  <div class="center-wrap">
-    <div class="card">
-      <div style="font-size:38px;margin-bottom:10px;">💬</div>
-      <h1>Чат 1 на 1</h1>
-      <p>Анонимные диалоги со случайным собеседником. Без подписки доступно <b>20 разговоров</b> в сутки.</p>
-      <button id="trialBtn" class="btn btn-trial hidden" onclick="activateTrial()">🎁 Попробовать 3 дня бесплатно</button>
-      <button id="searchBtn" class="btn btn-primary" onclick="startSearch()">⚡ Найти собеседника</button>
-      <button class="btn btn-secondary" onclick="openModal()">👑 Купить подписку PRO</button>
-      <div id="searchStatus" class="sys-msg hidden" style="margin-top:10px;">⏳ Ищем свободного собеседника...</div>
-    </div>
-  </div>
-</div>
 
-<div class="content hidden" id="tabRooms">
-  <h2 style="font-size:19px;">🏠 Общие комнаты</h2>
-  <div id="roomsList" style="display:flex;flex-direction:column;gap:10px;"></div>
-  <div id="roomChatBox" class="hidden" style="flex:1;display:flex;flex-direction:column;gap:8px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <b id="roomTitle">Комната</b>
-      <button class="badge" onclick="closeRoom()">← К списку</button>
-    </div>
-    <div id="roomMsgs" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--surface);border-radius:16px;"></div>
-    <div style="display:flex;gap:8px;">
-      <input id="roomInput" placeholder="Сообщение в комнату..." style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;color:#fff;outline:none;" onkeydown="if(event.key==='Enter')sendRoomMsg()">
-      <button onclick="sendRoomMsg()" style="padding:0 16px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-weight:700;">➤</button>
-    </div>
-  </div>
-</div>
 
-<div class="content hidden" id="tabGames">
-  <div id="gamesLobby" style="display:flex;flex-direction:column;gap:10px;">
-    <h2 style="font-size:19px;">🎮 Мини-игры</h2>
-    <div class="sec-box" style="cursor:pointer;" onclick="openGame('bottle')">
-      <b>🍾 Бутылочка</b>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Крути бутылочку, отправляй поцелуи и приглашения с согласием игрока</p>
-    </div>
-    <div class="sec-box" style="cursor:pointer;" onclick="openGame('ttt')">
-      <b>❌⭕️ Крестики-нолики</b>
-      <p style="font-size:12px;color:var(--muted);margin-top:4px;">Быстрая дуэль 1 на 1 со случайным соперником</p>
-    </div>
-  </div>
+ Онлайн: 1
+Загрузка...
 
-  <div id="bottleBox" class="hidden" style="display:flex;flex-direction:column;gap:10px;text-align:center;">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <b>🍾 Бутылочка</b>
-      <button class="badge" onclick="closeGame()">← Выйти</button>
-    </div>
-    <div id="bottlePlayers" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;"></div>
-    <div style="padding:26px 0;position:relative;">
-      <div id="bottleImg" style="font-size:64px;display:inline-block;transition:transform 1.6s cubic-bezier(.2,.8,.2,1);">🍾</div>
-      <div id="bottleAnimBanner" class="hidden" style="margin-top:10px;font-size:18px;font-weight:800;color:var(--accent);"></div>
-    </div>
-    <button id="spinBtn" class="btn btn-primary" onclick="spinBottle()">🔄 Крутить бутылочку</button>
-    <div id="bottleActions" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button class="btn btn-secondary" onclick="sendBottleOffer('Поцеловать в щёку','😘',false)">😘 В щёку</button>
-      <button class="btn btn-secondary" onclick="sendBottleOffer('Поцеловать в губы','💋',false)">💋 В губы</button>
-      <button class="btn btn-secondary" onclick="sendBottleOffer('Обнять','🤗',false)">🤗 Обнять</button>
-      <button class="btn btn-secondary" onclick="sendBottleOffer('Сделать комплимент','💐',false)">💐 Комплимент</button>
-      <button class="btn btn-primary" onclick="sendBottleOffer('Страстный поцелуй','❤️‍🔥',true)">👑 Страстный</button>
-      <button class="btn btn-primary" onclick="sendBottleOffer('Пригласить на свидание','🥂',true)">👑 На свидание</button>
-    </div>
-    <div id="bottleOfferBox" class="sec-box hidden">
-      <p id="offerText" style="font-weight:700;margin-bottom:10px;"></p>
-      <div style="display:flex;gap:8px;">
-        <button class="btn btn-primary" onclick="respondBottle(true)">✅ Разрешить</button>
-        <button class="btn btn-secondary" onclick="respondBottle(false)">❌ Отказать</button>
-      </div>
-    </div>
-  </div>
 
-  <div id="tttBox" class="hidden" style="display:flex;flex-direction:column;gap:12px;text-align:center;">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <b>❌⭕️ Крестики-нолики</b>
-      <button class="badge" onclick="closeGame()">← Выйти</button>
-    </div>
-    <p id="tttStatus" style="font-weight:700;">Сыграй 1 на 1</p>
-    <button id="tttSearchBtn" class="btn btn-primary" onclick="searchTTT()">⚡ Найти соперника</button>
-    <div id="tttGrid" class="hidden" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:260px;margin:0 auto;width:100%;"></div>
-  </div>
-</div>
 
-<div class="content hidden" id="tabProfile">
-  <div class="prof-hero">
-    <div class="hero-ava"><span id="profAvatar">А</span><div class="edit-pen" onclick="editNickname()">✏️</div></div>
-        <small style="color:var(--muted);margin-top:4px;">Сегодня разговоров: <span id="todayChatsText">20 из 20</span></small>
-  </div>
 
-  <div class="stats-3">
-    <div class="stat-tile"><span>💬</span><b id="statChats">0</b><small>разговоров</small></div>
-    <div class="stat-tile"><span>❤️</span><b id="statLikes">0</b><small>лайков</small></div>
-    <div class="stat-tile"><span>📈</span><b id="statRate">100%</b><small>рейтинг</small></div>
-  </div>
 
-  <div class="sec-box">
-    <div class="sec-label">Оценки</div>
-    <div style="display:flex;justify-content:space-around;padding:4px 0;">
-      <div>👍 <b id="likesCnt">0</b></div>
-      <div>👎 <b id="dislikesCnt">0</b></div>
-    </div>
-  </div>
+💬
+Чат 1 на 1
+Анонимные диалоги со случайным собеседником. Без подписки доступно 20 разговоров в сутки.
+🎁 Попробовать 3 дня бесплатно
+⚡ Найти собеседника
+👑 Купить подписку PRO
 
-  <div class="sec-box">
-    <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-      <b>⚡ Уровень <span id="lvlNum">1</span></b>
-      <small id="xpText" style="color:var(--muted);">0 / 50 XP</small>
-    </div>
-    <div style="height:6px;background:var(--bg);border-radius:6px;overflow:hidden;">
-      <div id="xpBar" style="height:100%;width:0%;background:var(--accent);"></div>
-    </div>
-  </div>
 
-  <div class="sec-box">
-    <div class="sec-label">Друзья</div>
-    <div id="friendsList" style="font-size:13px;color:var(--muted);">Пока нет друзей</div>
-  </div>
+🦌🦌🛷🎅✨
+Новогодний поиск собеседника
 
-  <div class="sec-box" style="display:flex;justify-content:space-between;align-items:center;">
-    <div><b>👻 Режим невидимки</b><div style="font-size:11px;color:var(--muted);">Скрывать статус в комнатах</div></div>
-    <input type="checkbox" id="invToggle" onchange="saveProfile({invisible: this.checked})" style="width:20px;height:20px;accent-color:var(--accent);">
-  </div>
+🥗
+Ищем собеседника..
+1 человек онлайн
 
-  <div class="sec-box">
-    <div class="sec-label">Пол</div>
-    <div class="seg-row" id="genderSeg">
-      <button class="seg-btn" data-val="M" onclick="saveProfile({gender:'M'})">👨 Мужской</button>
-      <button class="seg-btn" data-val="F" onclick="saveProfile({gender:'F'})">👩 Женский</button>
-    </div>
-    <div class="sec-label" style="margin-top:12px;">Возраст</div>
-    <div class="seg-row" id="ageSeg">
-      <button class="seg-btn" data-val="<18" onclick="saveProfile({age_group:'<18'})">До 18</button>
-      <button class="seg-btn" data-val="18-25" onclick="saveProfile({age_group:'18-25'})">18–25</button>
-      <button class="seg-btn" data-val="25+" onclick="saveProfile({age_group:'25+'})">25+</button>
-    </div>
-  </div>
+Любой
+М
+Ж
 
-  <div class="sec-box">
-    <div class="sec-label">🎨 Оформление (базовые цвета)</div>
-    <div class="palette-grid" id="freePalette"></div>
-    <div class="sec-label" style="margin-top:14px;">👑 Уникальные темы PRO</div>
-    <div class="palette-grid" id="proPalette"></div>
-  </div>
 
-  <div class="sec-box">
-    <div class="sec-label">О приложении</div>
-    <div class="row-item" onclick="showInfo('📜 Правила сервиса', 'Запрещены спам, угрозы, оскорбления и нарушение законов РФ.')"><span>📜 Правила</span><span>›</span></div>
-    <div class="row-item" onclick="showInfo('❓ FAQ', 'Без подписки доступно 20 чатов в сутки. PRO снимает все лимиты и открывает 3 уникальные темы оформления.')"><span>❓ FAQ</span><span>›</span></div>
-    <div class="row-item" onclick="showInfo('💬 Поддержка', 'По всем вопросам обращайтесь к администратору бота.')"><span>💬 Поддержка</span><span>›</span></div>
-    <div class="row-item" onclick="openModal()"><span>💳 Подписка и оплата</span><span>›</span></div>
-  </div>
-</div>
+Отменить поиск
+🏠 Общие комнаты
 
-<div id="chatScreen" class="hidden" style="flex:1;display:flex;flex-direction:column;height:100%;overflow:hidden;">
-  <div style="display:flex;gap:8px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border);">
-    <button onclick="nextPartner()" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-weight:600;">⏭ Следующий</button>
-    <button onclick="stopChat()" style="flex:1;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:#f87171;font-weight:600;">🛑 Завершить</button>
-  </div>
-  <div id="messagesList" style="flex:1;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>
-  <div style="display:flex;gap:8px;padding:10px 12px 18px;border-top:1px solid var(--border);background:var(--surface);">
-    <input id="msgInput" type="text" placeholder="Напиши сообщение..." style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:11px;color:var(--text);outline:none;" onkeydown="if(event.key==='Enter')sendMessage()">
-    <button onclick="sendMessage()" style="padding:0 16px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-weight:700;">➤</button>
-  </div>
-</div>
 
-<div class="bottom-nav" id="bottomNav">
-  <button class="nav-btn active" id="navMenu" onclick="switchTab('Menu')"><span class="nav-icon">💬</span><span>Меню</span></button>
-  <button class="nav-btn" id="navRooms" onclick="switchTab('Rooms')"><span class="nav-icon">🏠</span><span>Комнаты</span></button>
-  <button class="nav-btn" id="navGames" onclick="switchTab('Games')"><span class="nav-icon">🎮</span><span>Игры</span></button>
-  <button class="nav-btn" id="navProfile" onclick="switchTab('Profile')"><span class="nav-icon">👤</span><span>Профиль</span></button>
-</div>
 
-<div id="vipModal" class="hidden" onclick="if(event.target===this)closeModal()" style="position:fixed;inset:0;background:rgba(0,0,0,0.82);display:flex;align-items:flex-end;z-index:50;">
-  <div style="width:100%;background:var(--surface);border-top:1px solid var(--accent);border-radius:22px 22px 0 0;padding:20px 16px 28px;">
-    <h2 style="margin-bottom:6px;">👑 Подписка PRO</h2>
-    <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Безлимит диалогов 24/7 + 3 уникальные темы оформления + особые действия в играх.</p>
-    <div onclick="buyPlan('1m')" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:var(--bg);cursor:pointer;"><span>⭐️ 1 месяц</span><strong style="color:var(--accent);">199 ₽</strong></div>
-    <div onclick="buyPlan('6m')" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border);border-radius:14px;margin-bottom:8px;background:var(--bg);cursor:pointer;"><span>🔥 6 месяцев</span><strong style="color:var(--accent);">499 ₽</strong></div>
-    <div onclick="buyPlan('1y')" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border);border-radius:14px;margin-bottom:10px;background:var(--bg);cursor:pointer;"><span>👑 1 год</span><strong style="color:var(--accent);">799 ₽</strong></div>
-    <button class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
-  </div>
-</div>
+Комната
+← К списку
 
-<script>
-  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) { tg.ready(); tg.expand(); }
-  const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
-  const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
 
-  const PALETTES = [
-    { id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
-    { id: 'indigo',  name: 'Индиго',     bg: '#0a0b16', surf: '#131528', acc: '#818cf8', pro: false },
-    { id: 'garnet',  name: 'Гранат',     bg: '#13090c', surf: '#1f1015', acc: '#fb7185', pro: false },
-    { id: 'ameth',   name: 'Аметист',    bg: '#0e0914', surf: '#191124', acc: '#c084fc', pro: false },
-    { id: 'terra',   name: 'Терракота',  bg: '#130d09', surf: '#211610', acc: '#fb923c', pro: false },
-    { id: 'twil',    name: 'Сумерки',    bg: '#090e16', surf: '#111a29', acc: '#93c5fd', pro: false },
-    { id: 'cobalt',  name: 'Кобальт',    bg: '#070f18', surf: '#0e1d2e', acc: '#38bdf8', pro: false },
-    { id: 'chrome',  name: 'Хром',       bg: '#0c0c0e', surf: '#17171b', acc: '#e2e8f0', pro: false },
-    { id: 'goldpro', name: 'Золото PRO', bg: '#141007', surf: '#241c0d', acc: '#fbbf24', pro: true },
-    { id: 'cyber',   name: 'Кибер-Лайм', bg: '#050f08', surf: '#0c2113', acc: '#00ff66', pro: true },
-    { id: 'rubypro', name: 'Рубин PRO',  bg: '#16060b', surf: '#290b15', acc: '#ff1e56', pro: true }
-  ];
 
-  let isProUser = false, curPal = localStorage.getItem('pal_id') || 'garnet';
-  let curTab = 'Menu', inChat = false, isSearching = false, activeRoom = null, activeGame = null, lastAnimId = 0;
-  let profData = { nickname: '', gender: 'M', age_group: '18-25', invisible: 0 };
 
-  function applyPalette(id) {
-    const p = PALETTES.find(x => x.id === id) || PALETTES[0];
-    if (p.pro && !isProUser) { openModal(); return; }
-    curPal = p.id; localStorage.setItem('pal_id', p.id);
-    document.documentElement.style.setProperty('--bg', p.bg);
-    document.documentElement.style.setProperty('--surface', p.surf);
-    document.documentElement.style.setProperty('--accent', p.acc);
-    if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
-    renderPalettes();
-  }
+➤
 
-  function renderPalettes() {
-    const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
-    fBox.innerHTML = ''; pBox.innerHTML = '';
-    PALETTES.forEach(p => {
-      const el = document.createElement('div');
-      el.className = 'pal-card' + (curPal === p.id ? ' active' : '');
-      el.style.background = p.surf;
-      const lock = (p.pro && !isProUser) ? '🔒' : '';
-      el.innerHTML = '<div class="pal-top"><span style="font-size:11px;margin-right:auto;">' + lock + '</span><span class="pal-pill" style="background:' + p.acc + ';"></span></div><div class="pal-name">' + p.name + '</div>';
-      el.onclick = () => applyPalette(p.id);
-      (p.pro ? pBox : fBox).appendChild(el);
-    });
-  }
 
-  function switchTab(name) {
-    curTab = name;
-    ['Menu','Rooms','Games','Profile'].forEach(t => {
-      document.getElementById('tab' + t).classList.toggle('hidden', t !== name);
-      document.getElementById('nav' + t).classList.toggle('active', t === name);
-    });
-    if (name === 'Rooms') loadRooms();
-    if (name === 'Profile') loadProfile();
-  }
+🎄 Наша ёлка
+Игрушек: 0
 
-  async function api(path, body = {}) {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, ...body }) });
-    return await r.json();
-  }
 
-  function updateUI(d) {
-    if (!d) return;
-    if (d.online !== undefined) document.getElementById('onlineCount').textContent = d.online;
-    isProUser = !!d.is_pro;
-    const saved = PALETTES.find(x => x.id === curPal);
-    if (saved && saved.pro && !isProUser) applyPalette('garnet'); else renderPalettes();
-    const badge = document.getElementById('statusBadge');
-    const proB = document.getElementById('profProBadge');
-    const todT = document.getElementById('todayChatsText');
-    if (isProUser) {
-      badge.textContent = '👑 PRO активен';
-      if (proB) proB.classList.remove('hidden');
-      if (todT) todT.textContent = 'без ограничений';
-    } else if (d.remaining !== undefined) {
-      badge.textContent = 'Бесплатно: ' + d.remaining + '/20';
-      if (proB) proB.classList.add('hidden');
-      if (todT) todT.textContent = d.remaining + ' из 20';
-    }
-    const trBtn = document.getElementById('trialBtn');
-    if (trBtn) trBtn.classList.toggle('hidden', !d.can_trial);
-  }
 
-  async function loadProfile() {
-    const d = await api('/api/profile', { action: 'get' });
-    if (!d || !d.profile) return;
-    profData = d.profile;
-    document.getElementById('profNick').textContent = profData.nickname;
-    document.getElementById('profAvatar').textContent = profData.nickname.charAt(0).toUpperCase();
-    document.getElementById('statChats').textContent = profData.chats_count || 0;
-    document.getElementById('statLikes').textContent = profData.likes || 0;
-    const totalR = (profData.likes || 0) + (profData.dislikes || 0);
-    document.getElementById('statRate').textContent = totalR ? Math.round((profData.likes / totalR) * 100) + '%' : '100%';
-    document.getElementById('likesCnt').textContent = profData.likes || 0;
-    document.getElementById('dislikesCnt').textContent = profData.dislikes || 0;
-    const xp = profData.xp || 0;
-    const lvl = Math.floor(xp / 50) + 1;
-    document.getElementById('lvlNum').textContent = lvl;
-    document.getElementById('xpText').textContent = (xp % 50) + ' / 50 XP';
-    document.getElementById('xpBar').style.width = ((xp % 50) * 2) + '%';
-    document.getElementById('invToggle').checked = !!profData.invisible;
-    setSegActive('genderSeg', profData.gender);
-    setSegActive('ageSeg', profData.age_group);
-    const fList = document.getElementById('friendsList');
-    if (d.friends && d.friends.length) {
-      fList.innerHTML = d.friends.map(f => '<div class="row-item"><span>👤 ' + f.name + '</span><span style="color:var(--accent);font-size:12px;">В друзьях</span></div>').join('');
-    }
-  }
+✨ ❄️ ✨
+⛄️
+🧒❄️👧
 
-  function setSegActive(id, val) {
-    const box = document.getElementById(id);
-    if (!box) return;
-    Array.from(box.children).forEach(b => b.classList.toggle('active', b.dataset.val === val));
-  }
 
-  async function saveProfile(patch) {
-    profData = { ...profData, ...patch };
-    await api('/api/profile', { action: 'save', ...profData });
-    loadProfile();
-  }
 
-  function editNickname() {
-    const n = prompt('Введи новый никнейм (до 24 символов):', profData.nickname);
-    if (n && n.trim()) saveProfile({ nickname: n.trim() });
-  }
 
-  async function activateTrial() {
-    const d = await api('/api/trial');
-    if (d.ok) { updateUI(d); if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован!'); }
-    else if (tg) tg.showAlert(d.error || 'Триал уже использован');
-  }
 
-  async function startSearch() {
-    isSearching = true;
-    document.getElementById('searchStatus').classList.remove('hidden');
-    document.getElementById('searchBtn').disabled = true;
-    const d = await api('/api/search');
-    updateUI(d);
-    if (d.error) {
-      isSearching = false;
-      document.getElementById('searchStatus').classList.add('hidden');
-      document.getElementById('searchBtn').disabled = false;
-      if (tg) tg.showAlert(d.error);
-      openModal();
-      return;
-    }
-    if (d.matched) enterChat();
-  }
 
-  function enterChat() {
-    isSearching = false; inChat = true;
-    document.getElementById('searchStatus').classList.add('hidden');
-    document.getElementById('searchBtn').disabled = false;
-    ['tabMenu','tabRooms','tabGames','tabProfile','bottomNav'].forEach(id => document.getElementById(id).classList.add('hidden'));
-    document.getElementById('chatScreen').classList.remove('hidden');
-    document.getElementById('messagesList').innerHTML = '<div class="sys-msg">🔒 Собеседник найден! Можете общаться.</div>';
-  }
 
-  function appendMsg(text, who) {
-    const list = document.getElementById('messagesList');
-    const div = document.createElement('div');
-    div.className = 'msg ' + who;
-    div.textContent = text;
-    list.appendChild(div);
-    list.scrollTop = list.scrollHeight;
-  }
 
-  async function sendMessage() {
-    const inp = document.getElementById('msgInput');
-    const txt = inp.value.trim();
-    if (!txt || !inChat) return;
-    inp.value = '';
-    appendMsg(txt, 'me');
-    const d = await api('/api/send', { text: txt });
-    if (d.closed) { appendMsg('Собеседник завершил диалог.', 'sys-msg'); inChat = false; }
-  }
 
-  async function nextPartner() {
-    await api('/api/stop'); inChat = false;
-    document.getElementById('chatScreen').classList.add('hidden');
-    document.getElementById('bottomNav').classList.remove('hidden');
-    switchTab('Menu'); startSearch();
-  }
 
-  async function stopChat() {
-    await api('/api/stop'); inChat = false; isSearching = false;
-    document.getElementById('chatScreen').classList.add('hidden');
-    document.getElementById('bottomNav').classList.remove('hidden');
-    switchTab('Menu');
-    document.getElementById('searchStatus').classList.add('hidden');
-    document.getElementById('searchBtn').disabled = false;
-    api('/api/init').then(updateUI);
-  }
 
-  async function loadRooms() {
-    const d = await api('/api/rooms', { action: 'list' });
-    const box = document.getElementById('roomsList');
-    if (!box || !d.rooms) return;
-    box.innerHTML = d.rooms.map(r => '<div class="sec-box" style="cursor:pointer;" onclick="openRoom(\'' + r.id + '\',\'' + r.title + '\')"><div style="display:flex;justify-content:space-between;align-items:center;"><b>' + r.title + '</b><span class="badge"><span class="dot"></span>' + r.online + '</span></div></div>').join('');
-  }
+✨ Повесить свою игрушку
 
-  function openRoom(id, title) {
-    activeRoom = id;
-    document.getElementById('roomsList').classList.add('hidden');
+🎮 Мини-игры
+
+🍾 Бутылочка
+Крути бутылочку, отправляй поцелуи и приглашения с согласием игрока
+❌⭕️ Крестики-нолики
+Быстрая дуэль 1 на 1 со случайным соперником
+🍾 Бутылочка
+← Выйти
+
+
+
+🍾
+
+
+🔄 Крутить бутылочку
+
+😘 В щёку
+💋 В губы
+🤗 Обнять
+💐 Комплимент
+👑 Страстный
+👑 На свидание
+
+✅ Разрешить
+❌ Отказать
+
+
+❌⭕️ Крестики-нолики
+← Выйти
+Сыграй 1 на 1
+⚡ Найти соперника
+
+
+А✏️
+АнонимPREMIUM
+Сегодня разговоров: 20 из 20
+💬0разговоров
+❤️0лайков
+📈100%рейтинг
+🎵 Фоновая музыкаJingle Bells (Remix)
+
+
+
+
+1. Jingle Bells
+2. А4 — Новогодняя (Synth)
+3. В лесу родилась ёлочка
+4. We Wish You a Merry Christmas
+5. Carol of the Bells
+6. Last Christmas (Lo-Fi)
+7. Пять минут
+8. Снежинка (Чародеи)
+9. Новый год к нам мчится
+10. Зимний Чилл-Бит
+
+
+Оценки
+
+👍 0
+👎 0
+
+⚡ Уровень 1
+0 / 50 XP
+
+
+
+
+Друзья
+Пока нет друзей
+👻 Режим невидимкиСкрывать статус в комнатах
+
+Пол
+
+👨 Мужской
+👩 Женский
+
+Возраст
+
+До 18
+18–25
+25+
+
+🎨 Оформление (базовые цвета)
+
+👑 Уникальные темы PRO
+
+О приложении
+📜 Правила›
+❓ FAQ›
+💬 Поддержка›
+💳 Подписка и оплата›
+
+⏭ Следующий
+🛑 Завершить
+
+
+
+
+➤
+
+💬Меню
+🏠Комнаты
+🎄Наша ёлка
+🎮Игры
+👤Профиль
+🎄 Создать игрушку
+Форма игрушки
+
+🔴 Шар
+🧊 Сосулька
+⭐ Звезда
+🍪 Пряник
+❄️ Снежинка
+
+Цвет свечения
+
+Красный
+Золотой
+Ледяной
+Розовый
+
+
+🎄 Повесить на ёлку
+Отмена
+
+👑 Подписка PRO
+Безлимит диалогов 24/7 + 3 уникальные темы оформления + особые действия в играх.
+⭐️ 1 месяц199 ₽
+🔥 6 месяцев499 ₽
+👑 1 год799 ₽
+Закрыть
+
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
+const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
+// --- СНЕГОПАД ---
+const canvas = document.getElementById('snowCanvas');
+const sctx = canvas.getContext('2d');
+let flakes = [];
+function resizeSnow() {
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+flakes = Array.from({ length: 42 }, () => ({
+x: Math.random() * canvas.width,
+y: Math.random() * canvas.height,
+r: 1.6 + Math.random() * 2.1,
+s: 0.6 + Math.random() * 1.1,
+d: Math.random() * Math.PI * 2
+}));
+}
+window.addEventListener('resize', resizeSnow);
+resizeSnow();
+function drawSnow() {
+sctx.clearRect(0, 0, canvas.width, canvas.height);
+sctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+sctx.beginPath();
+for (let i = 0; i < flakes.length; i++) {
+const f = flakes[i];
+sctx.moveTo(f.x, f.y);
+sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+f.y += f.s;
+f.x += Math.sin(f.d) * 0.45;
+f.d += 0.02;
+if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+}
+sctx.fill();
+requestAnimationFrame(drawSnow);
+}
+drawSnow();
+// --- ФОНОВАЯ МУЗЫКА (10 МЕЛОДИЙ) ---
+const TRACKS = [
+{ name: 'Jingle Bells', notes: [330,330,330,0,330,330,330,0,330,392,262,294,330,0,349,349,349,349,349,330,330,330,392,392,349,294,262] },
+{ name: 'А4 — Новогодняя (Synth)', notes: [440,523,659,587,523,440,392,440,523,659,784,659,523,440] },
+{ name: 'В лесу родилась ёлочка', notes: [262,440,440,392,440,349,262,262,262,440,440,466,392,523] },
+{ name: 'We Wish You a Merry Christmas', notes: [262,349,349,392,349,330,294,294,294,392,392,440,392,349,330,262] },
+{ name: 'Carol of the Bells', notes: [330,294,330,262,330,294,330,262,330,294,330,262] },
+{ name: 'Last Christmas (Lo-Fi)', notes: [330,330,294,220,330,330,349,294,247,262,294,330,294,262] },
+{ name: 'Пять минут', notes: [392,440,494,523,494,440,392,330,349,392,440,392] },
+{ name: 'Снежинка', notes: [330,392,440,523,494,440,392,330,294,330,392] },
+{ name: 'Новый год к нам мчится', notes: [440,440,523,440,392,349,392,440,523,587,523,440] },
+{ name: 'Зимний Чилл-Бит', notes: [262,330,392,494,523,494,392,330] }
+];
+let musicOn = localStorage.getItem('bg_music') === '1';
+let trackIdx = parseInt(localStorage.getItem('bg_track') || '0', 10);
+let audioCtx = null, musicTimer = null, noteStep = 0;
+function startMusicLoop() {
+stopMusicLoop();
+if (!musicOn) return;
+try {
+if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+if (audioCtx.state === 'suspended') audioCtx.resume();
+const tr = TRACKS[trackIdx] || TRACKS[0];
+musicTimer = setInterval(() => {
+if (!musicOn) return;
+const freq = tr.notes[noteStep % tr.notes.length];
+noteStep++;
+if (freq > 0) {
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = 'triangle';
+osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+osc.connect(gain); gain.connect(audioCtx.destination);
+osc.start(); osc.stop(audioCtx.currentTime + 0.29);
+}
+}, 320);
+} catch (e) {}
+}
+function stopMusicLoop() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+function toggleBgMusic(on) {
+musicOn = on;
+localStorage.setItem('bg_music', on ? '1' : '0');
+if (on) startMusicLoop(); else stopMusicLoop();
+}
+function changeTrack(idx) {
+trackIdx = parseInt(idx, 10) || 0;
+noteStep = 0;
+localStorage.setItem('bg_track', String(trackIdx));
+document.getElementById('trackTitle').textContent = (TRACKS[trackIdx] || TRACKS[0]).name;
+if (musicOn) startMusicLoop();
+}
+// --- ПАЛИТРА ---
+const PALETTES = [
+{ id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
+{ id: 'indigo',  name: 'Индиго',     bg: '#0a0b16', surf: '#131528', acc: '#818cf8', pro: false },
+{ id: 'garnet',  name: 'Гранат',     bg: '#13090c', surf: '#1f1015', acc: '#fb7185', pro: false },
+{ id: 'ameth',   name: 'Аметист',    bg: '#0e0914', surf: '#191124', acc: '#c084fc', pro: false },
+{ id: 'terra',   name: 'Терракота',  bg: '#130d09', surf: '#211610', acc: '#fb923c', pro: false },
+{ id: 'twil',    name: 'Сумерки',    bg: '#090e16', surf: '#111a29', acc: '#93c5fd', pro: false },
+{ id: 'cobalt',  name: 'Кобальт',    bg: '#070f18', surf: '#0e1d2e', acc: '#38bdf8', pro: false },
+{ id: 'chrome',  name: 'Хром',       bg: '#0c0c0e', surf: '#17171b', acc: '#e2e8f0', pro: false },
+{ id: 'goldpro', name: 'Золото PRO', bg: '#141007', surf: '#241c0d', acc: '#fbbf24', pro: true },
+{ id: 'cyber',   name: 'Кибер-Лайм', bg: '#050f08', surf: '#0c2113', acc: '#00ff66', pro: true },
+{ id: 'rubypro', name: 'Рубин PRO',  bg: '#16060b', surf: '#290b15', acc: '#ff1e56', pro: true }
+];
+let isProUser = false, curPal = localStorage.getItem('pal_id') || 'garnet';
+let curTab = 'Menu', inChat = false, isSearching = false, activeRoom = null, activeGame = null, lastAnimId = 0;
+let profData = { nickname: '', gender: 'M', age_group: '18-25', invisible: 0 };
+let searchGender = 'any', orbTimer = null, orbIdx = 0;
+const NY_ITEMS = ['🥗', '🍊', '🪩', '🍪', '✨', '🎁', '🥂', '⛄️'];
+function applyPalette(id) {
+const p = PALETTES.find(x => x.id === id) || PALETTES[0];
+if (p.pro && !isProUser) { openModal(); return; }
+curPal = p.id; localStorage.setItem('pal_id', p.id);
+document.documentElement.style.setProperty('--bg', p.bg);
+document.documentElement.style.setProperty('--surface', p.surf);
+document.documentElement.style.setProperty('--accent', p.acc);
+if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
+renderPalettes();
+}
+function renderPalettes() {
+const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
+fBox.innerHTML = ''; pBox.innerHTML = '';
+PALETTES.forEach(p => {
+const el = document.createElement('div');
+el.className = 'pal-card' + (curPal === p.id ? ' active' : '');
+el.style.background = p.surf;
+const lock = (p.pro && !isProUser) ? '🔒' : '';
+el.innerHTML = '' + lock + '' + p.name + '';
+el.onclick = () => applyPalette(p.id);
+(p.pro ? pBox : fBox).appendChild(el);
+});
+}
+function switchTab(name) {
+curTab = name;
+['Menu','Rooms','Tree','Games','Profile'].forEach(t => {
+document.getElementById('tab' + t).classList.toggle('hidden', t !== name);
+document.getElementById('nav' + t).classList.toggle('active', t === name);
+});
+if (name === 'Rooms') loadRooms();
+if (name === 'Tree') loadTree();
+if (name === 'Profile') loadProfile();
+}
+async function api(path, body = {}) {
+const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, ...body }) });
+return await r.json();
+}
+function updateUI(d) {
+if (!d) return;
+if (d.online !== undefined) {
+document.getElementById('onlineCount').textContent = d.online;
+document.getElementById('searchOnlineTxt').textContent = d.online;
+}
+isProUser = !!d.is_pro;
+const saved = PALETTES.find(x => x.id === curPal);
+if (saved && saved.pro && !isProUser) applyPalette('garnet'); else renderPalettes();
+const badge = document.getElementById('statusBadge');
+const proB = document.getElementById('profProBadge');
+const todT = document.getElementById('todayChatsText');
+if (isProUser) {
+badge.textContent = '👑 PRO активен';
+if (proB) proB.classList.remove('hidden');
+if (todT) todT.textContent = 'без ограничений';
+} else if (d.remaining !== undefined) {
+badge.textContent = 'Бесплатно: ' + d.remaining + '/20';
+if (proB) proB.classList.add('hidden');
+if (todT) todT.textContent = d.remaining + ' из 20';
+}
+const trBtn = document.getElementById('trialBtn');
+if (trBtn) trBtn.classList.toggle('hidden', !d.can_trial);
+}
+// --- ПОИСК С ОЛЕНЕМ ---
+function setSearchGender(btn, g) {
+searchGender = g;
+document.querySelectorAll('.g-pill').forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+}
+function startOrbCycle() {
+if (orbTimer) clearInterval(orbTimer);
+const orb = document.getElementById('nyOrb');
+orbTimer = setInterval(() => {
+orb.classList.add('pop');
+setTimeout(() => {
+orbIdx = (orbIdx + 1) % NY_ITEMS.length;
+orb.textContent = NY_ITEMS[orbIdx];
+orb.classList.remove('pop');
+}, 280);
+}, 3000);
+}
+async function startSearch() {
+isSearching = true;
+const ov = document.getElementById('searchOverlay');
+ov.classList.add('open');
+startOrbCycle();
+const d = await api('/api/search', { gender_filter: searchGender });
+updateUI(d);
+if (d.error) {
+cancelSearchOverlay();
+if (tg) tg.showAlert(d.error);
+openModal();
+return;
+}
+if (d.matched) enterChat();
+}
+async function cancelSearchOverlay() {
+isSearching = false;
+if (orbTimer) clearInterval(orbTimer);
+document.getElementById('searchOverlay').classList.remove('open');
+await api('/api/stop');
+}
+function enterChat() {
+isSearching = false; inChat = true;
+if (orbTimer) clearInterval(orbTimer);
+document.getElementById('searchOverlay').classList.remove('open');
+['tabMenu','tabRooms','tabTree','tabGames','tabProfile','bottomNav'].forEach(id => document.getElementById(id).classList.add('hidden'));
+document.getElementById('chatScreen').classList.remove('hidden');
+document.getElementById('messagesList').innerHTML = '🎄 Собеседник найден! С наступающим!';
+}
+function appendMsg(text, who) {
+const list = document.getElementById('messagesList');
+const div = document.createElement('div');
+div.className = 'msg ' + who;
+div.textContent = text;
+list.appendChild(div);
+list.scrollTop = list.scrollHeight;
+}
+async function sendMessage() {
+const inp = document.getElementById('msgInput');
+const txt = inp.value.trim();
+if (!txt || !inChat) return;
+inp.value = '';
+appendMsg(txt, 'me');
+const d = await api('/api/send', { text: txt });
+if (d.closed) { appendMsg('Собеседник завершил диалог.', 'sys-msg'); inChat = false; }
+}
+async function nextPartner() {
+await api('/api/stop'); inChat = false;
+document.getElementById('chatScreen').classList.add('hidden');
+document.getElementById('bottomNav').classList.remove('hidden');
+switchTab('Menu'); startSearch();
+}
+async function stopChat() {
+await api('/api/stop'); inChat = false; isSearching = false;
+document.getElementById('chatScreen').classList.add('hidden');
+document.getElementById('bottomNav').classList.remove('hidden');
+switchTab('Menu');
+api('/api/init').then(updateUI);
+}
+// --- НАША ЁЛКА ---
+let selShape = '🔴', selToyColor = '#ef4444';
+function openToyModal() { document.getElementById('toyModal').classList.remove('hidden'); }
+function closeToyModal() { document.getElementById('toyModal').classList.add('hidden'); }
+function pickShape(btn) {
+selShape = btn.dataset.val;
+Array.from(document.getElementById('shapeSeg').children).forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+}
+function pickToyColor(btn) {
+selToyColor = btn.dataset.val;
+Array.from(document.getElementById('toyColorSeg').children).forEach(b => b.classList.remove('active'));
+btn.classList.add('active');
+}
+async function hangToy() {
+const wish = document.getElementById('toyWishInput').value.trim() || 'С Новым годом! ✨';
+const py = 24 + Math.random() * 56;
+const spread = (py - 20) * 0.55;
+const px = 50 + (Math.random() * 2 - 1) * spread;
+closeToyModal();
+const d = await api('/api/tree', { action: 'hang', shape: selShape, color: selToyColor, wish: wish, pos_x: px, pos_y: py });
+renderTree(d.toys || []);
+}
+async function loadTree() {
+const d = await api('/api/tree', { action: 'list' });
+renderTree(d.toys || []);
+}
+function renderTree(toys) {
+document.getElementById('toysCount').textContent = toys.length;
+const layer = document.getElementById('toysLayer');
+layer.innerHTML = '';
+toys.forEach(t => {
+const el = document.createElement('div');
+el.className = 'toy-node';
+el.style.left = t.x + '%';
+el.style.top = t.y + '%';
+el.style.textShadow = '0 0 10px ' + t.color;
+el.textContent = t.shape;
+el.onclick = () => {
+document.getElementById('toyWishCard').classList.remove('hidden');
+document.getElementById('wishAuthor').textContent = t.shape + ' Игрушка от ' + t.author;
+document.getElementById('wishText').textContent = '«' + t.wish + '»';
+};
+layer.appendChild(el);
+});
+}
+// --- ПРОФИЛЬ ---
+async function loadProfile() {
+const d = await api('/api/profile', { action: 'get' });
+if (!d || !d.profile) return;
+profData = d.profile;
+document.getElementById('profNick').textContent = profData.nickname;
+document.getElementById('profAvatar').textContent = profData.nickname.charAt(0).toUpperCase();
+document.getElementById('statChats').textContent = profData.chats_count || 0;
+document.getElementById('statLikes').textContent = profData.likes || 0;
+const totalR = (profData.likes || 0) + (profData.dislikes || 0);
+document.getElementById('statRate').textContent = totalR ? Math.round((profData.likes / totalR) * 100) + '%' : '100%';
+document.getElementById('likesCnt').textContent = profData.likes || 0;
+document.getElementById('dislikesCnt').textContent = profData.dislikes || 0;
+const xp = profData.xp || 0;
+const lvl = Math.floor(xp / 50) + 1;
+document.getElementById('lvlNum').textContent = lvl;
+document.getElementById('xpText').textContent = (xp % 50) + ' / 50 XP';
+document.getElementById('xpBar').style.width = ((xp % 50) * 2) + '%';
+document.getElementById('invToggle').checked = !!profData.invisible;
+document.getElementById('musicToggle').checked = musicOn;
+document.getElementById('trackSelect').value = String(trackIdx);
+document.getElementById('trackTitle').textContent = (TRACKS[trackIdx] || TRACKS[0]).name;
+setSegActive('genderSeg', profData.gender);
+setSegActive('ageSeg', profData.age_group);
+const fList = document.getElementById('friendsList');
+if (d.friends && d.friends.length) {
+fList.innerHTML = d.friends.map(f => '👤 ' + f.name + 'В друзьях').join('');
+}
+}
+function setSegActive(id, val) {
+const box = document.getElementById(id);
+if (!box) return;
+Array.from(box.children).forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+async function saveProfile(patch) {
+profData = { ...profData, ...patch };
+await api('/api/profile', { action: 'save', ...profData });
+loadProfile();
+}
+function editNickname() {
+const n = prompt('Введи новый никнейм (до 24 символов):', profData.nickname);
+if (n && n.trim()) saveProfile({ nickname: n.trim() });
+}
+async function activateTrial() {
+const d = await api('/api/trial');
+if (d.ok) { updateUI(d); if (tg) tg.showAlert('🎉 Пробный период PRO на 3 дня активирован!'); }
+else if (tg) tg.showAlert(d.error || 'Триал уже использован');
+}
+// --- КОМНАТЫ И ИГРЫ ---
+async function loadRooms() {
+const d = await api('/api/rooms', { action: 'list' });
+const box = document.getElementById('roomsList');
+if (!box || !d.rooms) return;
+box.innerHTML = d.rooms.map(r => '' + r.title + '' + r.online + '').join('');
+}
+function openRoom(id, title) {
+activeRoom = id;
+document.getElementById('roomsList').classList.add('hidden');
 document.getElementById('roomChatBox').classList.remove('hidden');
 document.getElementById('roomTitle').textContent = title;
 pollRoom();
@@ -573,6 +772,3 @@ grid.innerHTML = t.game.board.map((v, i) => '' + v + '').join('');
 }, 1300);
 applyPalette(curPal);
 api('/api/init').then(updateUI);
-</script>
-</body>
-</html>
