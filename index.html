@@ -29,20 +29,20 @@
   .bulb:nth-child(4n+3) { background: #06d6a0; box-shadow: 0 2px 10px #06d6a0; animation-delay: 0.8s; }
   .bulb:nth-child(4n+4) { background: #4cc9f0; box-shadow: 0 2px 10px #4cc9f0; animation-delay: 1.2s; }
   @keyframes blink { 0% { opacity: 0.45; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.12); } }
-    /* Чистый векторный колпак Санты без лица */
-  .santa-hat { position: relative; }
+      /* Объёмный 3D-колпак Санты на уголках */
+  .santa-hat { position: relative; overflow: visible !important; }
   .santa-hat::after {
     content: '';
     position: absolute;
-    top: -15px;
-    right: -8px;
-    width: 28px;
-    height: 24px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 56'%3E%3Cpath d='M10 42 C14 14, 38 6, 54 24 C44 24, 38 30, 38 42 Z' fill='%23ef4444'/%3E%3Cpath d='M10 42 C14 14, 32 10, 40 20 C28 20, 22 30, 22 42 Z' fill='%23dc2626'/%3E%3Crect x='6' y='38' width='36' height='10' rx='5' fill='%23ffffff'/%3E%3Ccircle cx='55' cy='25' r='6' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center/contain;
-    transform: rotate(14deg);
+    top: -18px;
+    right: -10px;
+    width: 34px;
+    height: 30px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 80 70'%3E%3Cdefs%3E%3ClinearGradient id='hR' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff5a5f'/%3E%3Cstop offset='60%25' stop-color='%23dc2626'/%3E%3Cstop offset='100%25' stop-color='%237f1d1d'/%3E%3C/linearGradient%3E%3CradialGradient id='wF' cx='40%25' cy='35%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23ffffff'/%3E%3Cstop offset='100%25' stop-color='%23cbd5e1'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M12 52 C16 16, 48 6, 68 30 C54 28, 46 36, 46 52 Z' fill='url(%23hR)'/%3E%3Crect x='8' y='46' width='44' height='13' rx='6.5' fill='url(%23wF)'/%3E%3Ccircle cx='69' cy='31' r='8' fill='url(%23wF)'/%3E%3C/svg%3E") no-repeat center/contain;
+    transform: rotate(15deg);
     pointer-events: none;
-    filter: drop-shadow(0 3px 5px rgba(0,0,0,0.45));
-    z-index: 8;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55));
+    z-index: 12;
   }
 
   .content { flex: 1; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; z-index: 5; }
@@ -56,30 +56,33 @@
   .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
   .btn-trial { background: linear-gradient(90deg, #10b981, #06b6d4); color: #04130d; }
 
-  .santa-btn-wrap { position: relative; margin-top: 26px; }
-  .santa-lounging { position: absolute; top: -38px; left: 12px; width: 108px; height: 48px; pointer-events: none; z-index: 6; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45)); }
+  /* Красивый 3D-Дед Мороз над кнопкой поиска */
+  .santa-btn-wrap { position: relative; margin-top: 34px; }
+  .santa-lounging { position: absolute; top: -48px; left: 10px; width: 124px; height: 58px; pointer-events: none; z-index: 8; filter: drop-shadow(0 5px 8px rgba(0,0,0,0.55)); }
 
-  #searchOverlay { position: fixed; inset: 0; background: radial-gradient(circle at top, #0f2027, #090d10 75%); z-index: 35; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px 20px 34px; transform: translateX(100%); transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
+  /* Синхронная 3D-упряжка оленей, тянущая окно поиска */
+  #searchOverlay { position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, #112233 0%, #070b12 80%); z-index: 35; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px 20px 34px; transform: translateX(115%); transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1); overflow: visible; }
   #searchOverlay.open { transform: translateX(0); }
-  .sleigh-runner { position: absolute; top: 14%; left: 0; transform: translateX(120vw); font-size: 38px; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(255,215,0,0.4)); }
-  #searchOverlay.open .sleigh-runner { animation: sleighPull 1.4s ease-out forwards; }
-  @keyframes sleighPull { 0% { transform: translateX(115vw); } 100% { transform: translateX(-140px); } }
-  .ny-orb { width: 126px; height: 126px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.16), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 62px; box-shadow: 0 0 40px var(--accent-soft); transition: transform 0.35s, opacity 0.35s; }
-  .ny-orb.pop { transform: scale(0.75); opacity: 0.2; }
+  .sleigh-puller { position: absolute; top: 15%; left: -165px; width: 185px; height: 64px; pointer-events: none; z-index: 38; filter: drop-shadow(0 6px 14px rgba(250,204,21,0.45)); }
+
+  /* Парящий 3D-предмет без чёрного круга */
+  .ny-orb { width: 130px; height: 130px; display: flex; align-items: center; justify-content: center; font-size: 76px; filter: drop-shadow(0 0 28px var(--accent)); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s; }
+  .ny-orb.pop { transform: scale(0.45) rotate(-12deg); opacity: 0; }
   .gender-pills { display: flex; gap: 8px; background: rgba(255,255,255,0.06); padding: 5px; border-radius: 24px; margin-top: 18px; }
   .g-pill { padding: 8px 18px; border-radius: 20px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
   .g-pill.active { background: #5eead4; color: #042f2e; }
 
-  /* Объёмная зимняя площадь и высокая 3D-ёлка */
-  .square-scene { position: relative; width: 100%; height: 455px; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 78% 16%, #1e3a8a 0%, #09152b 52%, #050b16 100%); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 14px 36px rgba(0,0,0,0.55); }
-  .moon-glow { position: absolute; top: 20px; right: 24px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fef9c3, #fde047); box-shadow: 0 0 32px rgba(253,224,71,0.75); }
-  .snow-hill-back { position: absolute; bottom: 0; left: -10%; width: 120%; height: 118px; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%); z-index: 1; }
-  .snow-hill-front { position: absolute; bottom: -16px; left: -15%; width: 130%; height: 96px; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%); box-shadow: 0 -6px 20px rgba(255,255,255,0.25); z-index: 2; }
-  .tree-center { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); width: 256px; height: 365px; z-index: 4; filter: drop-shadow(0 12px 18px rgba(0,0,0,0.5)); }
+  /* Объёмная 3D-площадь и пушистая ёлка */
+  .square-scene { position: relative; width: 100%; height: 470px; border-radius: 26px; overflow: hidden; background: radial-gradient(circle at 78% 15%, #1d4ed8 0%, #0b1936 48%, #040814 100%); border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 18px 42px rgba(0,0,0,0.65); }
+  .moon-glow { position: absolute; top: 18px; right: 22px; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fefce8, #facc15); box-shadow: 0 0 38px rgba(250,204,21,0.85); }
+  .snow-hill-back { position: absolute; bottom: 0; left: -10%; width: 120%; height: 125px; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #94a3b8 0%, #475569 100%); z-index: 1; }
+  .snow-hill-front { position: absolute; bottom: -18px; left: -15%; width: 130%; height: 104px; border-radius: 50% 50% 0 0; background: radial-gradient(ellipse at 50% 10%, #ffffff 0%, #cbd5e1 85%, #94a3b8 100%); box-shadow: 0 -8px 24px rgba(255,255,255,0.3); z-index: 2; }
+  .tree-center { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 280px; height: 395px; z-index: 4; filter: drop-shadow(0 16px 22px rgba(0,0,0,0.65)); }
   .toy-node { position: absolute; transform: translate(-50%, -50%); cursor: pointer; transition: transform 0.2s; z-index: 6; }
-  .toy-node:hover, .toy-node:active { transform: translate(-50%, -50%) scale(1.28); }
-  .snowman-svg { position: absolute; left: 10px; bottom: 30px; width: 62px; height: 76px; z-index: 5; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35)); }
-  .kids-play { position: absolute; right: 12px; bottom: 30px; font-size: 26px; z-index: 5; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35)); }
+  .toy-node:hover, .toy-node:active { transform: translate(-50%, -50%) scale(1.3); }
+  .snowman-svg { position: absolute; left: 8px; bottom: 28px; width: 68px; height: 84px; z-index: 5; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.45)); }
+  .kids-play { position: absolute; right: 10px; bottom: 28px; font-size: 26px; z-index: 5; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.45)); }
+
 
   .sec-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 14px; }
   .sec-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; padding-left: 4px; }
@@ -134,34 +137,46 @@
       <h1>Чат 1 на 1</h1>
       <p>Анонимные диалоги со случайным собеседником. Без подписки доступно <b>20 разговоров</b> в сутки.</p>
       <button id="trialBtn" class="btn btn-trial hidden" onclick="activateTrial()">🎁 Попробовать 3 дня бесплатно</button>
-            <div class="santa-btn-wrap">
-        <svg class="santa-lounging" viewBox="0 0 150 66">
+                  <div class="santa-btn-wrap">
+        <svg class="santa-lounging" viewBox="0 0 180 84">
           <defs>
-            <linearGradient id="coatG" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/>
+            <linearGradient id="sCoat" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff4d4d"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/>
+            </linearGradient>
+            <radialGradient id="sFace" cx="45%" cy="40%" r="60%">
+              <stop offset="0%" stop-color="#ffedd5"/><stop offset="100%" stop-color="#fdba74"/>
+            </radialGradient>
+            <linearGradient id="sFur" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cbd5e1"/>
             </linearGradient>
           </defs>
-          <!-- Сапоги -->
-          <rect x="8" y="42" width="16" height="10" rx="5" fill="#1e293b"/>
-          <rect x="14" y="34" width="16" height="10" rx="5" fill="#0f172a"/>
-          <!-- Шуба полулёжа -->
-          <path d="M22 46 C22 30, 56 26, 86 34 L92 52 L22 52 Z" fill="url(#coatG)"/>
-          <rect x="20" y="47" width="74" height="7" rx="3.5" fill="#ffffff"/>
-          <rect x="52" y="31" width="7" height="17" rx="2" fill="#1e293b"/>
-          <rect x="50" y="36" width="11" height="7" rx="2" fill="none" stroke="#facc15" stroke-width="2"/>
-          <!-- Голова, лицо и пышная борода -->
-          <circle cx="98" cy="28" r="13" fill="#fed7aa"/>
-          <circle cx="94" cy="25" r="1.6" fill="#1e293b"/>
-          <circle cx="102" cy="25" r="1.6" fill="#1e293b"/>
-          <circle cx="98" cy="28" r="2.4" fill="#f87171"/>
-          <path d="M85 30 Q98 52 111 30 Q104 34 98 32 Q92 34 85 30 Z" fill="#ffffff"/>
-          <!-- Колпак -->
-          <path d="M85 21 C88 4, 108 3, 124 18 C113 18, 109 21, 109 22 Z" fill="#dc2626"/>
-          <rect x="84" y="18" width="27" height="6" rx="3" fill="#ffffff"/>
-          <circle cx="126" cy="19" r="5" fill="#ffffff"/>
-          <!-- Рука, нажимающая на кнопку -->
-          <path d="M96 38 Q114 42 120 57" stroke="#dc2626" stroke-width="8" stroke-linecap="round" fill="none"/>
-          <circle cx="120" cy="58" r="5.5" fill="#ffffff"/>
+          <!-- Валенки -->
+          <rect x="8" y="54" width="22" height="13" rx="6.5" fill="#334155"/>
+          <rect x="16" y="43" width="22" height="13" rx="6.5" fill="#1e293b"/>
+          <!-- Объёмная шуба полулёжа -->
+          <path d="M26 60 C28 36, 70 30, 108 42 L116 68 L26 68 Z" fill="url(#sCoat)"/>
+          <!-- Меховая оторочка снизу -->
+          <rect x="23" y="61" width="96" height="10" rx="5" fill="url(#sFur)"/>
+          <!-- Ремень и золотая пряжка -->
+          <path d="M66 37 L74 38 L71 61 L63 60 Z" fill="#0f172a"/>
+          <rect x="62" y="44" width="13" height="10" rx="2.5" fill="none" stroke="#facc15" stroke-width="2.5"/>
+          <!-- Голова и румянец -->
+          <circle cx="122" cy="34" r="16" fill="url(#sFace)"/>
+          <circle cx="115" cy="35" r="2.8" fill="#fca5a5" opacity="0.75"/>
+          <circle cx="129" cy="35" r="2.8" fill="#fca5a5" opacity="0.75"/>
+          <circle cx="117" cy="30" r="2" fill="#0f172a"/>
+          <circle cx="127" cy="30" r="2" fill="#0f172a"/>
+          <circle cx="122" cy="34" r="3.2" fill="#ef4444"/>
+          <!-- Пышная 3D-борода и усы -->
+          <path d="M105 36 C105 56, 115 66, 122 66 C129 66, 139 56, 139 36 C132 41, 112 41, 105 36 Z" fill="url(#sFur)"/>
+          <path d="M111 38 Q117 34 122 38 Q127 34 133 38 Q127 43 122 40 Q117 43 111 38 Z" fill="#ffffff"/>
+          <!-- 3D-колпак с помпоном -->
+          <path d="M106 24 C110 4, 134 2, 154 20 C140 20, 136 24, 136 25 Z" fill="url(#sCoat)"/>
+          <rect x="104" y="21" width="35" height="8" rx="4" fill="url(#sFur)"/>
+          <circle cx="156" cy="21" r="6.5" fill="url(#sFur)"/>
+          <!-- Рука в варежке, нажимающая на кнопку -->
+          <path d="M118 47 Q140 50 148 72" stroke="url(#sCoat)" stroke-width="11" stroke-linecap="round" fill="none"/>
+          <circle cx="149" cy="74" r="7" fill="url(#sFur)"/>
         </svg>
         <button id="searchBtn" class="btn btn-primary" onclick="startSearch()">⚡ Найти собеседника</button>
       </div>
@@ -172,7 +187,42 @@
 </div>
 
 <div id="searchOverlay">
-  <div class="sleigh-runner">🦌🦌🛷🎅✨</div>
+  <!-- Чистая векторная 3D-упряжка оленей с санями, тянущая окно поиска -->
+  <svg class="sleigh-puller" viewBox="0 0 220 76">
+    <defs>
+      <linearGradient id="deerG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#d97706"/><stop offset="100%" stop-color="#78350f"/>
+      </linearGradient>
+      <linearGradient id="sleighG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/>
+      </linearGradient>
+    </defs>
+    <!-- Упряжь -->
+    <line x1="36" y1="38" x2="145" y2="46" stroke="#facc15" stroke-width="2"/>
+    <!-- Передний олень -->
+    <g transform="translate(12, 12)">
+      <path d="M16 14 L12 3 M14 9 L8 7 M20 14 L24 3 M22 9 L28 7" stroke="#fde68a" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <ellipse cx="26" cy="28" rx="14" ry="8" fill="url(#deerG)"/>
+      <circle cx="14" cy="18" r="6.5" fill="url(#deerG)"/>
+      <circle cx="8" cy="18" r="2.5" fill="#ef4444"/>
+      <path d="M16 34 L10 48 M22 34 L18 48 M32 34 L38 48 M36 34 L44 48" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- Второй олень -->
+    <g transform="translate(68, 15)">
+      <path d="M16 14 L12 3 M14 9 L8 7 M20 14 L24 3" stroke="#fde68a" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <ellipse cx="26" cy="28" rx="14" ry="8" fill="url(#deerG)"/>
+      <circle cx="14" cy="18" r="6.5" fill="url(#deerG)"/>
+      <path d="M16 34 L10 48 M22 34 L18 48 M32 34 L38 48 M36 34 L44 48" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- Золотые сани -->
+    <g transform="translate(132, 22)">
+      <path d="M8 22 C14 22, 18 12, 28 12 L58 12 C64 12, 68 26, 62 34 L14 34 C6 34, 4 22, 8 22 Z" fill="url(#sleighG)"/>
+      <path d="M2 40 L68 40 C74 40, 76 34, 72 31" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+      <line x1="20" y1="34" x2="20" y2="40" stroke="#facc15" stroke-width="2.5"/>
+      <line x1="52" y1="34" x2="52" y2="40" stroke="#facc15" stroke-width="2.5"/>
+    </g>
+  </svg>
+
   <div style="width:100%;text-align:center;margin-top:20px;color:var(--muted);font-size:13px;">Новогодний поиск собеседника</div>
   <div style="display:flex;flex-direction:column;align-items:center;text-align:center;">
     <div class="ny-orb" id="nyOrb">🥗</div>
@@ -186,7 +236,7 @@
   </div>
   <button class="btn btn-secondary" style="max-width:340px;" onclick="cancelSearchOverlay()">Отменить поиск</button>
 </div>
-<div class="content hidden" id="tabRooms">
+
   <h2 style="font-size:19px;">🏠 Общие комнаты</h2>
   <div id="roomsList" style="display:flex;flex-direction:column;gap:10px;"></div>
   <div id="roomChatBox" class="hidden" style="flex:1;display:flex;flex-direction:column;gap:8px;">
@@ -950,6 +1000,42 @@ grid.innerHTML = t.game.board.map((v, i) => '' + v + '').join('');
 }
 } catch (e) {}
 }, 1300);
+    (function build3DNeedles() {
+    const svg = document.querySelector('#treeCanvas svg');
+    if (!svg) return;
+    const ns = 'http://w3.org';
+    const g = document.createElementNS(ns, 'g');
+    const tiers = [
+      { top: 34, bot: 112, halfW: 54, count: 140 },
+      { top: 72, bot: 170, halfW: 74, count: 190 },
+      { top: 114, bot: 230, halfW: 90, count: 230 },
+      { top: 158, bot: 292, halfW: 104, count: 270 }
+    ];
+    const greens = ['#052e16', '#14532d', '#166534', '#15803d', '#22c55e', '#4ade80'];
+    tiers.forEach(t => {
+      for (let i = 0; i < t.count; i++) {
+        const prog = Math.random();
+        const y = t.top + prog * (t.bot - t.top);
+        const maxW = prog * t.halfW;
+        const x = 120 + (Math.random() * 2 - 1) * maxW;
+        const angle = ((x - 120) / (t.halfW || 1)) * 0.85 + (Math.random() - 0.5) * 0.5;
+        const len = 7 + Math.random() * 6;
+        const line = document.createElementNS(ns, 'line');
+        line.setAttribute('x1', x.toFixed(1));
+        line.setAttribute('y1', y.toFixed(1));
+        line.setAttribute('x2', (x + Math.sin(angle) * len).toFixed(1));
+        line.setAttribute('y2', (y + Math.cos(angle) * len).toFixed(1));
+        const isSnowTip = Math.random() > 0.84;
+        line.setAttribute('stroke', isSnowTip ? '#dcfce7' : greens[Math.floor(Math.random() * greens.length)]);
+        line.setAttribute('stroke-width', isSnowTip ? '1.6' : '1.9');
+        line.setAttribute('stroke-linecap', 'round');
+        g.appendChild(line);
+      }
+    });
+    const toysLayer = document.getElementById('toysLayer');
+    svg.insertBefore(g, svg.querySelector('polygon'));
+  })();
+
 applyPalette(curPal);
 api('/api/init').then(updateUI);
 </script>
