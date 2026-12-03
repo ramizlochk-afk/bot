@@ -608,11 +608,13 @@
     });
   }
 
-  function switchTab(name) {
+    function switchTab(name) {
     curTab = name;
     ['Menu','Rooms','Tree','Games','Profile'].forEach(t => {
-      document.getElementById('tab' + t).classList.toggle('hidden', t !== name);
-      document.getElementById('nav' + t).classList.toggle('active', t === name);
+      const el = document.getElementById('tab' + t);
+      const nav = document.getElementById('nav' + t);
+      if (el) el.classList.toggle('hidden', t !== name);
+      if (nav) nav.classList.toggle('active', t === name);
     });
     if (name === 'Rooms') loadRooms();
     if (name === 'Tree') loadTree();
