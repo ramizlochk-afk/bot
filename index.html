@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Анонимный чат 1 на 1</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cloudflare.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   :root {
     --bg: #0c0a0e;
@@ -755,39 +755,171 @@ async function loadTree() {
 const d = await api('/api/tree', { action: 'list' });
 renderTree(d.toys || []);
 }
-  function getToySVG(shape, color) {
-    if (shape === '🧊') {
-      return '<svg width="24" height="34" viewBox="0 0 24 34"><polygon points="12,2 20,10 15,32 12,34 9,32 4,10" fill="' + color + '" opacity="0.9"/><polygon points="12,2 15,10 12,34 9,10" fill="#ffffff" opacity="0.45"/></svg>';
+    let scene3D = null, camera3D = null, renderer3D = null, toysGroup3D = null;
+  let camAngle = 0.4, isDragging3D = false, prevX3D = 0, raycaster3D = null, mouse3D = null;
+
+  function init3DTree() {
+    const box = document.getElementById('threeBox');
+    if (!box || scene3D || typeof THREE === 'undefined') return;
+    const w = box.clientWidth || 340, h = box.clientHeight || 460;
+
+    scene3D = new THREE.Scene();
+    scene3D.background = new THREE.Color(0x0b1528);
+    scene3D.fog = new THREE.FogExp2(0x0b1528, 0.032);
+
+    camera3D = new THREE.PerspectiveCamera(46, w / h, 0.1, 100);
+    renderer3D = new THREE.WebGLRenderer({ antialias: true });
+    renderer3D.setSize(w, h);
+    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    box.appendChild(renderer3D.domElement);
+
+    scene3D.add(new THREE.AmbientLight(0xdbeafe, 0.85));
+    const moonLight = new THREE.DirectionalLight(0xfef08a, 1.1);
+    moonLight.position.set(8, 14, 10);
+    scene3D.add(moonLight);
+
+    // Снежная площадь (360 градусов)
+    const ground = new THREE.Mesh(
+      new THREE.CylinderGeometry(18, 18, 0.4, 48),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
+    );
+    ground.position.y = -0.2;
+    scene3D.add(ground);
+
+    // 3D-Ёлка в центре (многоярусная хвоя + ствол + лента + звезда)
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.42, 1.1, 16),
+      new THREE.MeshStandardMaterial({ color: 0x3b1d08 })
+    );
+    trunk.position.y = 0.55;
+    scene3D.add(trunk);
+
+    const tiers = [
+      { r: 2.35, h: 2.1, y: 1.85, c: 0x064e3b },
+      { r: 1.95, h: 1.9, y: 2.85, c: 0x15803d },
+      { r: 1.52, h: 1.7, y: 3.75, c: 0x166534 },
+      { r: 1.10, h: 1.5, y: 4.55, c: 0x15803d },
+      { r: 0.68, h: 1.2, y: 5.25, c: 0x22c55e }
+    ];
+    tiers.forEach(t => {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(t.r, t.h, 24),
+        new THREE.MeshStandardMaterial({ color: t.c, roughness: 0.65, flatShading: true })
+      );
+      cone.position.y = t.y;
+      scene3D.add(cone);
+    });
+
+    // Спиральная золотая и серебряная 3D-лента вокруг ёлки
+    const ribbonPts = [];
+    for (let i = 0; i <= 90; i++) {
+      const t = i / 90;
+      const ang = t * Math.PI * 6;
+      const rad = 2.28 * (1 - t * 0.84);
+      ribbonPts.push(new THREE.Vector3(Math.cos(ang) * rad, 1.05 + t * 4.45, Math.sin(ang) * rad));
     }
-    if (shape === '⭐') {
-      return '<svg width="28" height="28" viewBox="0 0 32 32"><polygon points="16,2 20,11 30,12 22,19 25,29 16,23 7,29 10,19 2,12 12,11" fill="' + color + '" stroke="#fff" stroke-width="1"/></svg>';
+    const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPts);
+    const ribbonMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(ribbonCurve, 90, 0.065, 8, false),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.25 })
+    );
+    scene3D.add(ribbonMesh);
+
+    // 3D-Звезда на макушке
+    const star = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.36, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xeab308, emissiveIntensity: 0.6 })
+    );
+    star.position.y = 6.02;
+    scene3D.add(star);
+
+    // Домики, оранжерея и уличные фонари по кругу площади
+    const house1 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.2, 2.4), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+    house1.position.set(6.5, 1.1, -3.5);
+    scene3D.add(house1);
+    const roof1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    roof1.position.set(6.5, 2.8, -3.5);
+    roof1.rotation.y = Math.PI / 4;
+    scene3D.add(roof1);
+    const win1 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.1), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    win1.position.set(5.8, 1.2, -2.28);
+    scene3D.add(win1);
+
+    const glassHouse = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.7, 2.2), new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.75 }));
+    glassHouse.position.set(-6.2, 0.85, -2.8);
+    scene3D.add(glassHouse);
+
+    [[-3.6, 2.2], [3.8, 2.4], [0, -5.5]].forEach(pos => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      pole.position.set(pos[0], 1.4, pos[1]);
+      scene3D.add(pole);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lamp.position.set(pos[0], 2.9, pos[1]);
+      scene3D.add(lamp);
+      const pt = new THREE.PointLight(0xfef08a, 0.9, 6);
+      pt.position.set(pos[0], 2.8, pos[1]);
+      scene3D.add(pt);
+    });
+
+    toysGroup3D = new THREE.Group();
+    scene3D.add(toysGroup3D);
+    raycaster3D = new THREE.Raycaster();
+    mouse3D = new THREE.Vector2();
+
+    // Вращение пальцем / мышкой на 360°
+    box.addEventListener('pointerdown', e => { isDragging3D = true; prevX3D = e.clientX; });
+    window.addEventListener('pointerup', () => { isDragging3D = false; });
+    box.addEventListener('pointermove', e => {
+      if (!isDragging3D) return;
+      camAngle -= (e.clientX - prevX3D) * 0.012;
+      prevX3D = e.clientX;
+    });
+    box.addEventListener('click', e => {
+      const rect = renderer3D.domElement.getBoundingClientRect();
+      mouse3D.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse3D.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster3D.setFromCamera(mouse3D, camera3D);
+      const hits = raycaster3D.intersectObjects(toysGroup3D.children);
+      if (hits.length && hits[0].object.userData.wish) {
+        const d = hits[0].object.userData;
+        document.getElementById('toyWishCard').classList.remove('hidden');
+        document.getElementById('wishAuthor').textContent = '🎄 3D-игрушка от ' + d.author;
+        document.getElementById('wishText').textContent = '«' + d.wish + '»';
+      }
+    });
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (!isDragging3D) camAngle += 0.003;
+      star.rotation.y += 0.02;
+      camera3D.position.set(Math.sin(camAngle) * 8.2, 3.6, Math.cos(camAngle) * 8.2);
+      camera3D.lookAt(0, 2.8, 0);
+      renderer3D.render(scene3D, camera3D);
     }
-    if (shape === '🍪') {
-      return '<svg width="26" height="26" viewBox="0 0 32 32"><circle cx="16" cy="17" r="12" fill="#b45309" stroke="' + color + '" stroke-width="2.5"/><circle cx="12" cy="14" r="1.5" fill="#fff"/><circle cx="20" cy="14" r="1.5" fill="#fff"/><path d="M11 20 Q16 24 21 20" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-    }
-    if (shape === '❄️') {
-      return '<svg width="26" height="26" viewBox="0 0 32 32"><g stroke="' + color + '" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="3" x2="16" y2="29"/><line x1="3" y1="16" x2="29" y2="16"/><line x1="7" y1="7" x2="25" y2="25"/><line x1="25" y1="7" x2="7" y2="25"/></g><circle cx="16" cy="16" r="3" fill="#fff"/></svg>';
-    }
-    return '<svg width="26" height="30" viewBox="0 0 28 32"><rect x="11" y="2" width="6" height="4" rx="1" fill="#eab308"/><circle cx="14" cy="18" r="11" fill="' + color + '"/><ellipse cx="10" cy="14" rx="3.5" ry="2" transform="rotate(-30 10 14)" fill="#ffffff" opacity="0.65"/></svg>';
+    animate3D();
   }
 
   function renderTree(toys) {
+    init3DTree();
     document.getElementById('toysCount').textContent = toys.length;
-    const layer = document.getElementById('toysLayer');
-    layer.innerHTML = '';
-    toys.forEach(t => {
-      const el = document.createElement('div');
-      el.className = 'toy-node';
-      el.style.left = t.x + '%';
-      el.style.top = t.y + '%';
-      el.style.filter = 'drop-shadow(0 0 8px ' + t.color + ')';
-      el.innerHTML = getToySVG(t.shape, t.color);
-      el.onclick = () => {
-        document.getElementById('toyWishCard').classList.remove('hidden');
-        document.getElementById('wishAuthor').textContent = '🎄 Игрушка от ' + t.author;
-        document.getElementById('wishText').textContent = '«' + t.wish + '»';
-      };
-      layer.appendChild(el);
+    if (!toysGroup3D || typeof THREE === 'undefined') return;
+    while (toysGroup3D.children.length) toysGroup3D.remove(toysGroup3D.children[0]);
+    toys.forEach((t, idx) => {
+      const hNorm = Math.max(0.12, Math.min(0.88, (t.y - 20) / 65));
+      const y3 = 1.15 + (1 - hNorm) * 4.2;
+      const r3 = 2.25 * hNorm + 0.12;
+      const theta = (t.x / 100) * Math.PI * 2 + idx * 1.1;
+      let geo = new THREE.SphereGeometry(0.19, 16, 16);
+      if (t.shape === '🧊') geo = new THREE.ConeGeometry(0.11, 0.42, 8);
+      else if (t.shape === '⭐') geo = new THREE.OctahedronGeometry(0.22, 0);
+      else if (t.shape === '🍪') geo = new THREE.CylinderGeometry(0.19, 0.19, 0.08, 16);
+      else if (t.shape === '❄️') geo = new THREE.IcosahedronGeometry(0.19, 0);
+      const mat = new THREE.MeshStandardMaterial({ color: t.color || '#ef4444', emissive: t.color || '#ef4444', emissiveIntensity: 0.28, metalness: 0.4, roughness: 0.3 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(Math.cos(theta) * r3, y3, Math.sin(theta) * r3);
+      if (t.shape === '🧊') mesh.rotation.x = Math.PI;
+      mesh.userData = { author: t.author, wish: t.wish };
+      toysGroup3D.add(mesh);
     });
   }
 
