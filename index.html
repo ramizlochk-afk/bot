@@ -45,7 +45,7 @@
   .santa-lounging { position: absolute; top: -26px; left: 14px; width: 78px; height: 34px; pointer-events: none; z-index: 6; }
   #searchOverlay { position: fixed; inset: 0; background: radial-gradient(circle at top, #0f2027, #090d10 75%); z-index: 35; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px 20px 34px; transform: translateX(100%); transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
   #searchOverlay.open { transform: translateX(0); }
-  .sleigh-runner { position: absolute; top: 14%; left: -120px; font-size: 38px; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(255,215,0,0.4)); }
+  .sleigh-runner { position: absolute; top: 14%; left: 0; transform: translateX(120vw); font-size: 38px; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(255,215,0,0.4)); }
   #searchOverlay.open .sleigh-runner { animation: sleighPull 1.4s ease-out forwards; }
   @keyframes sleighPull { 0% { transform: translateX(115vw); } 100% { transform: translateX(-140px); } }
   .ny-orb { width: 126px; height: 126px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.16), rgba(255,255,255,0.03)); border: 1px solid rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-size: 62px; box-shadow: 0 0 40px var(--accent-soft); transition: transform 0.35s, opacity 0.35s; }
