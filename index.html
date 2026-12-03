@@ -29,8 +29,22 @@
   .bulb:nth-child(4n+3) { background: #06d6a0; box-shadow: 0 2px 10px #06d6a0; animation-delay: 0.8s; }
   .bulb:nth-child(4n+4) { background: #4cc9f0; box-shadow: 0 2px 10px #4cc9f0; animation-delay: 1.2s; }
   @keyframes blink { 0% { opacity: 0.45; transform: scale(0.9); } 100% { opacity: 1; transform: scale(1.12); } }
+    /* Чистый векторный колпак Санты без лица */
   .santa-hat { position: relative; }
-  .santa-hat::after { content: '🎅'; position: absolute; top: -13px; right: -8px; font-size: 20px; transform: rotate(18deg); pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+  .santa-hat::after {
+    content: '';
+    position: absolute;
+    top: -15px;
+    right: -8px;
+    width: 28px;
+    height: 24px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 56'%3E%3Cpath d='M10 42 C14 14, 38 6, 54 24 C44 24, 38 30, 38 42 Z' fill='%23ef4444'/%3E%3Cpath d='M10 42 C14 14, 32 10, 40 20 C28 20, 22 30, 22 42 Z' fill='%23dc2626'/%3E%3Crect x='6' y='38' width='36' height='10' rx='5' fill='%23ffffff'/%3E%3Ccircle cx='55' cy='25' r='6' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center/contain;
+    transform: rotate(14deg);
+    pointer-events: none;
+    filter: drop-shadow(0 3px 5px rgba(0,0,0,0.45));
+    z-index: 8;
+  }
+
   .content { flex: 1; overflow-y: auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; z-index: 5; }
   .center-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; }
   .card { background: radial-gradient(circle at top right, var(--accent-soft), var(--surface) 70%); border: 1px solid var(--border); border-radius: 22px; padding: 22px 18px; text-align: center; position: relative; }
@@ -41,8 +55,10 @@
   .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 4px 18px var(--accent-soft); }
   .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
   .btn-trial { background: linear-gradient(90deg, #10b981, #06b6d4); color: #04130d; }
-  .santa-btn-wrap { position: relative; margin-top: 14px; }
-  .santa-lounging { position: absolute; top: -26px; left: 14px; width: 78px; height: 34px; pointer-events: none; z-index: 6; }
+
+  .santa-btn-wrap { position: relative; margin-top: 26px; }
+  .santa-lounging { position: absolute; top: -38px; left: 12px; width: 108px; height: 48px; pointer-events: none; z-index: 6; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45)); }
+
   #searchOverlay { position: fixed; inset: 0; background: radial-gradient(circle at top, #0f2027, #090d10 75%); z-index: 35; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 30px 20px 34px; transform: translateX(100%); transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1); }
   #searchOverlay.open { transform: translateX(0); }
   .sleigh-runner { position: absolute; top: 14%; left: 0; transform: translateX(120vw); font-size: 38px; white-space: nowrap; pointer-events: none; filter: drop-shadow(0 4px 12px rgba(255,215,0,0.4)); }
@@ -53,13 +69,18 @@
   .gender-pills { display: flex; gap: 8px; background: rgba(255,255,255,0.06); padding: 5px; border-radius: 24px; margin-top: 18px; }
   .g-pill { padding: 8px 18px; border-radius: 20px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
   .g-pill.active { background: #5eead4; color: #042f2e; }
-  .square-scene { position: relative; width: 100%; height: 390px; border-radius: 22px; overflow: hidden; background: linear-gradient(180deg, #071326 0%, #102a4c 58%, #e2e8f0 59%, #f8fafc 100%); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-  .moon-glow { position: absolute; top: 18px; right: 24px; width: 38px; height: 38px; border-radius: 50%; background: #fef08a; box-shadow: 0 0 24px #fef08a; }
-  .tree-center { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); width: 220px; height: 270px; z-index: 3; }
-  .toy-node { position: absolute; transform: translate(-50%, -50%); cursor: pointer; font-size: 22px; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.6)); transition: transform 0.2s; z-index: 5; }
-  .toy-node:active { transform: translate(-50%, -50%) scale(1.3); }
-  .snowman { position: absolute; left: 16px; bottom: 38px; font-size: 42px; z-index: 4; }
-  .kids-play { position: absolute; right: 14px; bottom: 36px; font-size: 28px; z-index: 4; }
+
+  /* Объёмная зимняя площадь и высокая 3D-ёлка */
+  .square-scene { position: relative; width: 100%; height: 455px; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 78% 16%, #1e3a8a 0%, #09152b 52%, #050b16 100%); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 14px 36px rgba(0,0,0,0.55); }
+  .moon-glow { position: absolute; top: 20px; right: 24px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fef9c3, #fde047); box-shadow: 0 0 32px rgba(253,224,71,0.75); }
+  .snow-hill-back { position: absolute; bottom: 0; left: -10%; width: 120%; height: 118px; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #cbd5e1 0%, #94a3b8 100%); z-index: 1; }
+  .snow-hill-front { position: absolute; bottom: -16px; left: -15%; width: 130%; height: 96px; border-radius: 50% 50% 0 0; background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%); box-shadow: 0 -6px 20px rgba(255,255,255,0.25); z-index: 2; }
+  .tree-center { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); width: 256px; height: 365px; z-index: 4; filter: drop-shadow(0 12px 18px rgba(0,0,0,0.5)); }
+  .toy-node { position: absolute; transform: translate(-50%, -50%); cursor: pointer; transition: transform 0.2s; z-index: 6; }
+  .toy-node:hover, .toy-node:active { transform: translate(-50%, -50%) scale(1.28); }
+  .snowman-svg { position: absolute; left: 10px; bottom: 30px; width: 62px; height: 76px; z-index: 5; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35)); }
+  .kids-play { position: absolute; right: 12px; bottom: 30px; font-size: 26px; z-index: 5; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35)); }
+
   .sec-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 14px; }
   .sec-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; padding-left: 4px; }
   .seg-row { display: flex; background: var(--bg); border-radius: 12px; padding: 3px; border: 1px solid var(--border); }
@@ -113,21 +134,38 @@
       <h1>Чат 1 на 1</h1>
       <p>Анонимные диалоги со случайным собеседником. Без подписки доступно <b>20 разговоров</b> в сутки.</p>
       <button id="trialBtn" class="btn btn-trial hidden" onclick="activateTrial()">🎁 Попробовать 3 дня бесплатно</button>
-      <div class="santa-btn-wrap">
-        <svg class="santa-lounging" viewBox="0 0 120 52">
-          <ellipse cx="48" cy="36" rx="34" ry="12" fill="#dc2626"/>
-          <rect x="20" y="32" width="56" height="6" rx="3" fill="#ffffff"/>
-          <circle cx="84" cy="24" r="11" fill="#fed7aa"/>
-          <path d="M74 26 Q84 42 96 26 Z" fill="#ffffff"/>
-          <path d="M74 17 Q84 2 98 15 L108 21 L94 20 Z" fill="#dc2626"/>
-          <circle cx="109" cy="21" r="4" fill="#ffffff"/>
-          <circle cx="81" cy="22" r="1.5" fill="#1e293b"/>
-          <circle cx="88" cy="22" r="1.5" fill="#1e293b"/>
-          <path d="M88 34 Q102 38 106 47" stroke="#dc2626" stroke-width="7" stroke-linecap="round" fill="none"/>
-          <circle cx="106" cy="47" r="4.5" fill="#ffffff"/>
+            <div class="santa-btn-wrap">
+        <svg class="santa-lounging" viewBox="0 0 150 66">
+          <defs>
+            <linearGradient id="coatG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/>
+            </linearGradient>
+          </defs>
+          <!-- Сапоги -->
+          <rect x="8" y="42" width="16" height="10" rx="5" fill="#1e293b"/>
+          <rect x="14" y="34" width="16" height="10" rx="5" fill="#0f172a"/>
+          <!-- Шуба полулёжа -->
+          <path d="M22 46 C22 30, 56 26, 86 34 L92 52 L22 52 Z" fill="url(#coatG)"/>
+          <rect x="20" y="47" width="74" height="7" rx="3.5" fill="#ffffff"/>
+          <rect x="52" y="31" width="7" height="17" rx="2" fill="#1e293b"/>
+          <rect x="50" y="36" width="11" height="7" rx="2" fill="none" stroke="#facc15" stroke-width="2"/>
+          <!-- Голова, лицо и пышная борода -->
+          <circle cx="98" cy="28" r="13" fill="#fed7aa"/>
+          <circle cx="94" cy="25" r="1.6" fill="#1e293b"/>
+          <circle cx="102" cy="25" r="1.6" fill="#1e293b"/>
+          <circle cx="98" cy="28" r="2.4" fill="#f87171"/>
+          <path d="M85 30 Q98 52 111 30 Q104 34 98 32 Q92 34 85 30 Z" fill="#ffffff"/>
+          <!-- Колпак -->
+          <path d="M85 21 C88 4, 108 3, 124 18 C113 18, 109 21, 109 22 Z" fill="#dc2626"/>
+          <rect x="84" y="18" width="27" height="6" rx="3" fill="#ffffff"/>
+          <circle cx="126" cy="19" r="5" fill="#ffffff"/>
+          <!-- Рука, нажимающая на кнопку -->
+          <path d="M96 38 Q114 42 120 57" stroke="#dc2626" stroke-width="8" stroke-linecap="round" fill="none"/>
+          <circle cx="120" cy="58" r="5.5" fill="#ffffff"/>
         </svg>
         <button id="searchBtn" class="btn btn-primary" onclick="startSearch()">⚡ Найти собеседника</button>
       </div>
+
       <button class="btn btn-secondary santa-hat" onclick="openModal()">👑 Купить подписку PRO</button>
     </div>
   </div>
@@ -169,18 +207,50 @@
     <h2 style="font-size:19px;">🎄 Наша ёлка</h2>
     <span class="badge">Игрушек: <b id="toysCount">0</b></span>
   </div>
-  <div class="square-scene" id="squareScene">
+      <div class="square-scene" id="squareScene">
     <div class="moon-glow"></div>
-    <div style="position:absolute;top:16px;left:18px;font-size:14px;opacity:0.8;">✨ ❄️ ✨</div>
-    <div class="snowman">⛄️</div>
+    <div style="position:absolute;top:18px;left:22px;font-size:13px;letter-spacing:4px;opacity:0.85;">✦ ✧ ✦</div>
+    <div class="snow-hill-back"></div>
+    <div class="snow-hill-front"></div>
+
+    <svg class="snowman-svg" viewBox="0 0 80 100">
+      <circle cx="40" cy="76" r="21" fill="#f8fafc"/>
+      <circle cx="40" cy="48" r="15" fill="#ffffff"/>
+      <circle cx="40" cy="26" r="11" fill="#ffffff"/>
+      <rect x="30" y="9" width="20" height="10" rx="2" fill="#dc2626"/>
+      <rect x="26" y="17" width="28" height="3" rx="1.5" fill="#ffffff"/>
+      <circle cx="36" cy="24" r="1.5" fill="#0f172a"/><circle cx="44" cy="24" r="1.5" fill="#0f172a"/>
+      <polygon points="40,26 51,28 40,30" fill="#f97316"/>
+      <path d="M29 36 Q40 41 51 36" stroke="#ef4444" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <circle cx="40" cy="45" r="2" fill="#1e293b"/><circle cx="40" cy="53" r="2" fill="#1e293b"/>
+    </svg>
+
     <div class="kids-play">🧒❄️👧</div>
+
     <div class="tree-center" id="treeCanvas">
-      <svg viewBox="0 0 200 250" width="100%" height="100%">
-        <rect x="86" y="210" width="28" height="34" rx="4" fill="#5c3a21"/>
-        <polygon points="100,18 35,95 165,95" fill="#15803d"/>
-        <polygon points="100,62 24,152 176,152" fill="#166534"/>
-        <polygon points="100,112 12,215 188,215" fill="#14532d"/>
-        <polygon points="100,4 105,16 118,16 108,24 112,36 100,28 88,36 92,24 82,16 95,16" fill="#facc15"/>
+      <svg viewBox="0 0 240 340" width="100%" height="100%">
+        <defs>
+          <linearGradient id="treeL1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#22c55e"/><stop offset="55%" stop-color="#15803d"/><stop offset="100%" stop-color="#052e16"/>
+          </linearGradient>
+          <linearGradient id="treeL2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#16a34a"/><stop offset="60%" stop-color="#166534"/><stop offset="100%" stop-color="#052e16"/>
+          </linearGradient>
+          <radialGradient id="starG" cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#fef08a"/><stop offset="60%" stop-color="#facc15"/><stop offset="100%" stop-color="#ca8a04"/>
+          </radialGradient>
+        </defs>
+        <rect x="104" y="286" width="32" height="42" rx="6" fill="#451a03"/>
+        <rect x="64" y="302" width="28" height="24" rx="4" fill="#ef4444"/><rect x="75" y="302" width="6" height="24" fill="#facc15"/>
+        <rect x="148" y="305" width="26" height="21" rx="4" fill="#3b82f6"/><rect x="158" y="305" width="6" height="21" fill="#ffffff"/>
+        <path d="M120 155 C75 215, 32 258, 16 292 C68 304, 172 304, 224 292 C208 258, 165 215, 120 155 Z" fill="url(#treeL2)"/>
+        <path d="M120 110 C82 162, 46 198, 30 230 C76 242, 164 242, 210 230 C194 198, 158 162, 120 110 Z" fill="url(#treeL1)"/>
+        <path d="M120 68 C88 112, 60 142, 46 170 C84 180, 156 180, 194 170 C180 142, 152 112, 120 68 Z" fill="url(#treeL2)"/>
+        <path d="M120 30 C98 64, 76 88, 66 112 C94 120, 146 120, 174 112 C164 88, 142 64, 120 30 Z" fill="url(#treeL1)"/>
+        <path d="M74 106 Q120 124 166 106" stroke="#fde047" stroke-width="2.5" stroke-dasharray="4 6" fill="none" opacity="0.85"/>
+        <path d="M54 164 Q120 188 186 164" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 6" fill="none" opacity="0.85"/>
+        <path d="M38 224 Q120 252 202 224" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="4 6" fill="none" opacity="0.85"/>
+        <polygon points="120,4 126,18 141,19 129,28 133,42 120,34 107,42 111,28 99,19 114,18" fill="url(#starG)"/>
       </svg>
       <div id="toysLayer" style="position:absolute;inset:0;"></div>
     </div>
@@ -676,25 +746,42 @@ async function loadTree() {
 const d = await api('/api/tree', { action: 'list' });
 renderTree(d.toys || []);
 }
-function renderTree(toys) {
-document.getElementById('toysCount').textContent = toys.length;
-const layer = document.getElementById('toysLayer');
-layer.innerHTML = '';
-toys.forEach(t => {
-const el = document.createElement('div');
-el.className = 'toy-node';
-el.style.left = t.x + '%';
-el.style.top = t.y + '%';
-el.style.textShadow = '0 0 10px ' + t.color;
-el.textContent = t.shape;
-el.onclick = () => {
-document.getElementById('toyWishCard').classList.remove('hidden');
-document.getElementById('wishAuthor').textContent = t.shape + ' Игрушка от ' + t.author;
-document.getElementById('wishText').textContent = '«' + t.wish + '»';
-};
-layer.appendChild(el);
-});
-}
+  function getToySVG(shape, color) {
+    if (shape === '🧊') {
+      return '<svg width="24" height="34" viewBox="0 0 24 34"><polygon points="12,2 20,10 15,32 12,34 9,32 4,10" fill="' + color + '" opacity="0.9"/><polygon points="12,2 15,10 12,34 9,10" fill="#ffffff" opacity="0.45"/></svg>';
+    }
+    if (shape === '⭐') {
+      return '<svg width="28" height="28" viewBox="0 0 32 32"><polygon points="16,2 20,11 30,12 22,19 25,29 16,23 7,29 10,19 2,12 12,11" fill="' + color + '" stroke="#fff" stroke-width="1"/></svg>';
+    }
+    if (shape === '🍪') {
+      return '<svg width="26" height="26" viewBox="0 0 32 32"><circle cx="16" cy="17" r="12" fill="#b45309" stroke="' + color + '" stroke-width="2.5"/><circle cx="12" cy="14" r="1.5" fill="#fff"/><circle cx="20" cy="14" r="1.5" fill="#fff"/><path d="M11 20 Q16 24 21 20" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+    }
+    if (shape === '❄️') {
+      return '<svg width="26" height="26" viewBox="0 0 32 32"><g stroke="' + color + '" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="3" x2="16" y2="29"/><line x1="3" y1="16" x2="29" y2="16"/><line x1="7" y1="7" x2="25" y2="25"/><line x1="25" y1="7" x2="7" y2="25"/></g><circle cx="16" cy="16" r="3" fill="#fff"/></svg>';
+    }
+    return '<svg width="26" height="30" viewBox="0 0 28 32"><rect x="11" y="2" width="6" height="4" rx="1" fill="#eab308"/><circle cx="14" cy="18" r="11" fill="' + color + '"/><ellipse cx="10" cy="14" rx="3.5" ry="2" transform="rotate(-30 10 14)" fill="#ffffff" opacity="0.65"/></svg>';
+  }
+
+  function renderTree(toys) {
+    document.getElementById('toysCount').textContent = toys.length;
+    const layer = document.getElementById('toysLayer');
+    layer.innerHTML = '';
+    toys.forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'toy-node';
+      el.style.left = t.x + '%';
+      el.style.top = t.y + '%';
+      el.style.filter = 'drop-shadow(0 0 8px ' + t.color + ')';
+      el.innerHTML = getToySVG(t.shape, t.color);
+      el.onclick = () => {
+        document.getElementById('toyWishCard').classList.remove('hidden');
+        document.getElementById('wishAuthor').textContent = '🎄 Игрушка от ' + t.author;
+        document.getElementById('wishText').textContent = '«' + t.wish + '»';
+      };
+      layer.appendChild(el);
+    });
+  }
+
 async function loadProfile() {
 const d = await api('/api/profile', { action: 'get' });
 if (!d || !d.profile) return;
