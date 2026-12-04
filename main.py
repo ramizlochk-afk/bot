@@ -590,7 +590,7 @@ async def api_ttt(request):
         cell = int(body.get('cell', -1))
         if g and not g['winner'] and g['turn'] == uid and 0 <= cell <= 8 and g['board'][cell] == '':
                         mark = 'X' if uid == g['p1'] else 'O'
-            g['board'][cell] = mark
+                        g['board'][cell] = mark
             wins = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
             if any(g['board'][a] == g['board'][b] == g['board'][c] == mark for a,b,c in wins):
                 g['winner'] = uid
