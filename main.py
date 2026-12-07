@@ -886,14 +886,15 @@ async def cb_admin_restore(callback: types.CallbackQuery):
     await callback.message.answer('📥 <b>Восстановление базы данных</b>\n\nОтправь сюда ранее скачанный файл <code>bot_data.db</code>:', parse_mode='HTML', reply_markup=kb)
     await callback.answer()
 
-@dp.callback_query(F.data == 'cancel_admin_action')
-async def cb_cancel_admin_action(callback: types.CallbackQuery):
-if callback.from_user.id != ADMIN_ID:
-return
-user_states.pop(ADMIN_ID, None)
-broadcast_drafts.pop(ADMIN_ID, None)
-await callback.message.edit_text('❌ Действие отменено.')
-await callback.answer()
+@dp.callback_query(F.data == 'admin_broadcast')
+async def cb_admin_broadcast(callback: types.CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        return
+    user_states[ADMIN_ID] = {'mode': 'broadcast_input'}
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]])
+    await callback.message.answer('📢 <b>Создание массовой рассылки</b>\n\nОтправь сюда пост для рассылки (текст, фото с подписью, видео или голосовое):', parse_mode='HTML', reply_markup=kb)
+    await callback.answer()
+
 @dp.callback_query(F.data == 'confirm_broadcast')
 async def cb_confirm_broadcast(callback: types.CallbackQuery):
 if callback.from_user.id != ADMIN_ID:
