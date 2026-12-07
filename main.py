@@ -631,38 +631,39 @@ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ''')
 conn.commit()
 async def api_tree(request):
-body = await request.json()
-uid = int(body.get('user_id', 0))
-action = body.get('action', 'list')
-prof = get_ext_profile(uid)
-if action == 'hang':
-shape = str(body.get('shape', 'ball'))[:20]
-color = str(body.get('color', '#ef4444'))[:20]
-wish = str(body.get('wish', 'С Новым годом!'))[:80].strip() or 'С Новым годом!'
-pos_x = max(18.0, min(82.0, float(body.get('pos_x', 50))))
-pos_y = max(20.0, min(85.0, float(body.get('pos_y', 50))))
-cursor.execute('SELECT 1 FROM tree_toys WHERE user_id = ?', (uid,))
-is_first = cursor.fetchone() is None
-cursor.execute('''
-INSERT INTO tree_toys (user_id, author_name, shape, color, wish, pos_x, pos_y)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT(user_id) DO UPDATE SET
-author_name=excluded.author_name,
-shape=excluded.shape,
-color=excluded.color,
-wish=excluded.wish,
-pos_x=excluded.pos_x,
-pos_y=excluded.pos_y
-''', (uid, prof['nickname'], shape, color, wish, pos_x, pos_y))
-if is_first:
-cursor.execute('UPDATE profiles_ext SET xp = xp + 15 WHERE user_id = ?', (uid,))
-conn.commit()
-cursor.execute('SELECT id, user_id, author_name, shape, color, wish, pos_x, pos_y FROM tree_toys ORDER BY id DESC LIMIT 120')
-toys = [
-{'id': r[0], 'user_id': r[1], 'author': r[2], 'shape': r[3], 'color': r[4], 'wish': r[5], 'x': r[6], 'y': r[7]}
-for r in cursor.fetchall()
-]
-return web.json_response({'ok': True, 'toys': toys, 'total': len(toys)})
+    body = await request.json()
+    uid = int(body.get('user_id', 0))
+    action = body.get('action', 'list')
+    prof = get_ext_profile(uid)
+    if action == 'hang':
+        shape = str(body.get('shape', 'ball'))[:20]
+        color = str(body.get('color', '#ef4444'))[:20]
+        wish = str(body.get('wish', 'С Новым годом!'))[:80].strip() or 'С Новым годом!'
+        pos_x = max(18.0, min(82.0, float(body.get('pos_x', 50))))
+        pos_y = max(20.0, min(85.0, float(body.get('pos_y', 50))))
+        cursor.execute('SELECT 1 FROM tree_toys WHERE user_id = ?', (uid,))
+        is_first = cursor.fetchone() is None
+        cursor.execute('''
+            INSERT INTO tree_toys (user_id, author_name, shape, color, wish, pos_x, pos_y)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                author_name=excluded.author_name,
+                shape=excluded.shape,
+                color=excluded.color,
+                wish=excluded.wish,
+                pos_x=excluded.pos_x,
+                pos_y=excluded.pos_y
+        ''', (uid, prof['nickname'], shape, color, wish, pos_x, pos_y))
+        if is_first:
+            cursor.execute('UPDATE profiles_ext SET xp = xp + 15 WHERE user_id = ?', (uid,))
+        conn.commit()
+    cursor.execute('SELECT id, user_id, author_name, shape, color, wish, pos_x, pos_y FROM tree_toys ORDER BY id DESC LIMIT 120')
+    toys = [
+        {'id': r[0], 'user_id': r[1], 'author': r[2], 'shape': r[3], 'color': r[4], 'wish': r[5], 'x': r[6], 'y': r[7]}
+        for r in cursor.fetchall()
+    ]
+    return web.json_response({'ok': True, 'toys': toys, 'total': len(toys)})
+
 web_app = web.Application()
 web_app.router.add_get('/', handle_index)
 web_app.router.add_post('/api/init', api_init)
