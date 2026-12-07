@@ -858,7 +858,7 @@ async def cmd_admin(message: types.Message):
 InlineKeyboardButton(text='📥 Восстановить базу', callback_data='admin_restore')
 ]
 ])
-await message.answer('\n'.join(lines), parse_mode='HTML', reply_markup=kb)
+    await message.answer('\n'.join(lines), parse_mode='HTML', reply_markup=kb)
 @dp.callback_query(F.data == 'admin_backup')
 async def cb_admin_backup(callback: types.CallbackQuery):
     if callback.from_user.id != ADMIN_ID:
