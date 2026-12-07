@@ -5,8 +5,8 @@
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Анонимный чат 1 на 1</title>
-<script src="https://telegram.org"></script>
-<script src="https://cloudflare.com"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
   :root {
     --bg: #0c0a0e;
@@ -699,6 +699,271 @@
     <button class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
   </div>
 </div>
+<script>
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+  const tgUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user : null;
+  const userId = tgUser ? tgUser.id : Math.floor(100000 + Math.random() * 900000);
+
+  const canvas = document.getElementById('snowCanvas');
+  const sctx = canvas.getContext('2d');
+  let flakes = [];
+  function resizeSnow() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    flakes = Array.from({ length: 42 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: 1.6 + Math.random() * 2.1,
+      s: 0.6 + Math.random() * 1.1,
+      d: Math.random() * Math.PI * 2
+    }));
+  }
+  window.addEventListener('resize', resizeSnow);
+  resizeSnow();
+  function drawSnow() {
+    sctx.clearRect(0, 0, canvas.width, canvas.height);
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    sctx.beginPath();
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      sctx.moveTo(f.x, f.y);
+      sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      f.y += f.s;
+      f.x += Math.sin(f.d) * 0.45;
+      f.d += 0.02;
+      if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+    }
+    sctx.fill();
+    requestAnimationFrame(drawSnow);
+  }
+  drawSnow();
+
+  let MP3_LIST = [];
+  let musicOn = localStorage.getItem('bg_music') === '1';
+  let trackIdx = parseInt(localStorage.getItem('bg_track') || '0', 10);
+  const bgAudioEl = new Audio();
+  bgAudioEl.loop = true;
+
+  async function initMusicList() {
+    try {
+      const r = await fetch('/api/music');
+      const d = await r.json();
+      MP3_LIST = d.tracks || [];
+      const sel = document.getElementById('trackSelect');
+      if (MP3_LIST.length) {
+        sel.innerHTML = MP3_LIST.map((f, i) => '<option value="' + i + '">' + (i + 1) + '. ' + f.replace(/\.mp3$/i, '') + '</option>').join('');
+        if (trackIdx >= MP3_LIST.length) trackIdx = 0;
+        sel.value = String(trackIdx);
+        document.getElementById('trackTitle').textContent = MP3_LIST[trackIdx].replace(/\.mp3$/i, '');
+      } else {
+        sel.innerHTML = '<option value="0">Загрузи .mp3 в папку /app/music</option>';
+        document.getElementById('trackTitle').textContent = 'Нет загруженных MP3';
+      }
+    } catch (e) {}
+  }
+
+  function startMusicLoop() {
+    if (!musicOn || !MP3_LIST.length) return;
+    const file = MP3_LIST[trackIdx] || MP3_LIST[0];
+    const src = '/music/' + encodeURIComponent(file);
+    if (!bgAudioEl.src.endsWith(encodeURIComponent(file))) bgAudioEl.src = src;
+    bgAudioEl.volume = 0.5;
+    bgAudioEl.play().catch(() => {});
+  }
+
+  function stopMusicLoop() { try { bgAudioEl.pause(); } catch (e) {} }
+
+  function toggleBgMusic(on) {
+    musicOn = on;
+    localStorage.setItem('bg_music', on ? '1' : '0');
+    if (on) startMusicLoop(); else stopMusicLoop();
+  }
+
+  function changeTrack(idx) {
+    trackIdx = parseInt(idx, 10) || 0;
+    localStorage.setItem('bg_track', String(trackIdx));
+    if (MP3_LIST[trackIdx]) {
+      document.getElementById('trackTitle').textContent = MP3_LIST[trackIdx].replace(/\.mp3$/i, '');
+    }
+    if (musicOn) startMusicLoop();
+  }
+  initMusicList();
+
+  const PALETTES = [
+    { id: 'moss',    name: 'Мох',        bg: '#09100c', surf: '#111c16', acc: '#4ade80', pro: false },
+    { id: 'indigo',  name: 'Индиго',     bg: '#0a0b16', surf: '#131528', acc: '#818cf8', pro: false },
+    { id: 'garnet',  name: 'Гранат',     bg: '#13090c', surf: '#1f1015', acc: '#fb7185', pro: false },
+    { id: 'ameth',   name: 'Аметист',    bg: '#0e0914', surf: '#191124', acc: '#c084fc', pro: false },
+    { id: 'terra',   name: 'Терракота',  bg: '#130d09', surf: '#211610', acc: '#fb923c', pro: false },
+    { id: 'twil',    name: 'Сумерки',    bg: '#090e16', surf: '#111a29', acc: '#93c5fd', pro: false },
+    { id: 'cobalt',  name: 'Кобальт',    bg: '#070f18', surf: '#0e1d2e', acc: '#38bdf8', pro: false },
+    { id: 'chrome',  name: 'Хром',       bg: '#0c0c0e', surf: '#17171b', acc: '#e2e8f0', pro: false },
+    { id: 'goldpro', name: 'Золото PRO', bg: '#141007', surf: '#241c0d', acc: '#fbbf24', pro: true },
+    { id: 'cyber',   name: 'Кибер-Лайм', bg: '#050f08', surf: '#0c2113', acc: '#00ff66', pro: true },
+    { id: 'rubypro', name: 'Рубин PRO',  bg: '#16060b', surf: '#290b15', acc: '#ff1e56', pro: true }
+  ];
+
+  let isProUser = false, curPal = localStorage.getItem('pal_id') || 'garnet';
+  let curTab = 'Menu', inChat = false, isSearching = false, activeRoom = null, activeGame = null, lastAnimId = 0;
+  let profData = { nickname: '', gender: 'M', age_group: '18-25', invisible: 0 };
+  let searchGender = 'any', orbTimer = null, orbIdx = 0;
+  let cachedRooms = [];
+  const NY_ITEMS = ['🥗', '🍊', '🪩', '🍪', '✨', '🎁', '🥂', '⛄️'];
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function applyPalette(id) {
+    const p = PALETTES.find(x => x.id === id) || PALETTES[0];
+    if (p.pro && !isProUser) { openModal(); return; }
+    curPal = p.id; localStorage.setItem('pal_id', p.id);
+    document.documentElement.style.setProperty('--bg', p.bg);
+    document.documentElement.style.setProperty('--surface', p.surf);
+    document.documentElement.style.setProperty('--accent', p.acc);
+    if (tg) { tg.setHeaderColor(p.bg); tg.setBackgroundColor(p.bg); }
+    renderPalettes();
+  }
+
+  function renderPalettes() {
+    const fBox = document.getElementById('freePalette'), pBox = document.getElementById('proPalette');
+    fBox.innerHTML = ''; pBox.innerHTML = '';
+    PALETTES.forEach(p => {
+      const el = document.createElement('div');
+      el.className = 'pal-card' + (curPal === p.id ? ' active' : '');
+      el.style.background = p.surf;
+      const lock = (p.pro && !isProUser) ? '🔒' : '';
+      el.innerHTML = '<div class="pal-top"><span style="font-size:11px;margin-right:auto;">' + lock + '</span><span class="pal-pill" style="background:' + p.acc + ';"></span></div><div class="pal-name">' + p.name + '</div>';
+      el.onclick = () => applyPalette(p.id);
+      (p.pro ? pBox : fBox).appendChild(el);
+    });
+  }
+
+  function switchTab(name) {
+    curTab = name;
+    ['Menu','Rooms','Tree','Games','Profile'].forEach(t => {
+      const el = document.getElementById('tab' + t);
+      const nav = document.getElementById('nav' + t);
+      if (el) el.classList.toggle('hidden', t !== name);
+      if (nav) nav.classList.toggle('active', t === name);
+    });
+    if (name === 'Rooms') loadRooms();
+    if (name === 'Tree') loadTree();
+    if (name === 'Profile') loadProfile();
+  }
+
+  async function api(path, body = {}) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: userId, ...body }) });
+    return await r.json();
+  }
+
+  function updateUI(d) {
+    if (!d) return;
+    if (d.online !== undefined) {
+      document.getElementById('onlineCount').textContent = d.online;
+      document.getElementById('searchOnlineTxt').textContent = d.online;
+    }
+    isProUser = !!d.is_pro;
+    const saved = PALETTES.find(x => x.id === curPal);
+    if (saved && saved.pro && !isProUser) applyPalette('garnet'); else renderPalettes();
+    const badge = document.getElementById('statusBadge');
+    const proB = document.getElementById('profProBadge');
+    const todT = document.getElementById('todayChatsText');
+    if (isProUser) {
+      badge.textContent = '👑 PRO активен';
+      if (proB) proB.classList.remove('hidden');
+      if (todT) todT.textContent = 'без ограничений';
+    } else if (d.remaining !== undefined) {
+      badge.textContent = 'Бесплатно: ' + d.remaining + '/20';
+      if (proB) proB.classList.add('hidden');
+      if (todT) todT.textContent = d.remaining + ' из 20';
+    }
+    const trBtn = document.getElementById('trialBtn');
+    if (trBtn) trBtn.classList.toggle('hidden', !d.can_trial);
+  }
+
+  function setSearchGender(btn, g) {
+    searchGender = g;
+    document.querySelectorAll('.g-pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function startOrbCycle() {
+    if (orbTimer) clearInterval(orbTimer);
+    const orb = document.getElementById('nyOrb');
+    orbTimer = setInterval(() => {
+      orb.classList.add('pop');
+      setTimeout(() => {
+        orbIdx = (orbIdx + 1) % NY_ITEMS.length;
+        orb.textContent = NY_ITEMS[orbIdx];
+        orb.classList.remove('pop');
+      }, 280);
+    }, 3000);
+  }
+
+  async function startSearch() {
+    isSearching = true;
+    document.getElementById('searchOverlay').classList.add('open');
+    startOrbCycle();
+    const d = await api('/api/search', { gender_filter: searchGender });
+    updateUI(d);
+    if (d.error) {
+      cancelSearchOverlay();
+      if (tg) tg.showAlert(d.error);
+      openModal();
+      return;
+    }
+    if (d.matched) enterChat();
+  }
+
+  async function cancelSearchOverlay() {
+    isSearching = false;
+    if (orbTimer) clearInterval(orbTimer);
+    document.getElementById('searchOverlay').classList.remove('open');
+    await api('/api/stop');
+  }
+
+  function enterChat() {
+    isSearching = false; inChat = true;
+    if (orbTimer) clearInterval(orbTimer);
+    document.getElementById('searchOverlay').classList.remove('open');
+    ['tabMenu','tabRooms','tabTree','tabGames','tabProfile','bottomNav'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('chatScreen').classList.remove('hidden');
+    document.getElementById('messagesList').innerHTML = '<div class="sys-msg">🎄 Собеседник найден! С наступающим!</div>';
+  }
+
+  function appendMsg(text, who) {
+    const list = document.getElementById('messagesList');
+    const div = document.createElement('div');
+    div.className = 'msg ' + who;
+    div.textContent = text;
+    list.appendChild(div);
+    list.scrollTop = list.scrollHeight;
+  }
+
+async function sendMessage() {
+const inp = document.getElementById('msgInput');
+const txt = inp.value.trim();
+if (!txt || !inChat) return;
+inp.value = '';
+appendMsg(txt, 'me');
+const d = await api('/api/send', { text: txt });
+if (d.closed) { appendMsg('Собеседник завершил диалог.', 'sys-msg'); inChat = false; }
+}
+async function nextPartner() {
+await api('/api/stop'); inChat = false;
+document.getElementById('chatScreen').classList.add('hidden');
+document.getElementById('bottomNav').classList.remove('hidden');
+switchTab('Menu'); startSearch();
+}
+async function stopChat() {
+await api('/api/stop'); inChat = false; isSearching = false;
+document.getElementById('chatScreen').classList.add('hidden');
+document.getElementById('bottomNav').classList.remove('hidden');
+switchTab('Menu');
+api('/api/init').then(updateUI);
+}
   // --- РЕАЛИСТИЧНАЯ ПУШИСТАЯ 3D-ЁЛКА С ВЕТКАМИ И ОГОНЬКАМИ ---
   let selShape = '🔴', selToyColor = '#ef4444';
   function openToyModal() { document.getElementById('toyModal').classList.remove('hidden'); }
