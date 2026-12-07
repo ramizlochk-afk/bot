@@ -861,21 +861,22 @@ InlineKeyboardButton(text='📥 Восстановить базу', callback_dat
 await message.answer('\n'.join(lines), parse_mode='HTML', reply_markup=kb)
 @dp.callback_query(F.data == 'admin_backup')
 async def cb_admin_backup(callback: types.CallbackQuery):
-if callback.from_user.id != ADMIN_ID:
-return
-conn.commit()
-backup_name = f'backup_bot_data_{int(time.time())}.db'
-shutil.copy2(DB_PATH, backup_name)
-try:
-await callback.message.answer_document(
-types.FSInputFile(backup_name, filename='bot_data.db'),
-caption='💾 Резервная копия базы данных готова!\n\nСохрани этот файл. После любого обновления кода на Bothost нажми «📥 Восстановить базу» и отправь этот файл боту — все пользователи вернутся.',
-parse_mode='HTML'
-)
-finally:
-if os.path.exists(backup_name):
-os.remove(backup_name)
-await callback.answer()
+    if callback.from_user.id != ADMIN_ID:
+        return
+    conn.commit()
+    backup_name = f'backup_bot_data_{int(time.time())}.db'
+    shutil.copy2(DB_PATH, backup_name)
+    try:
+        await callback.message.answer_document(
+            types.FSInputFile(backup_name, filename='bot_data.db'),
+            caption='💾 <b>Резервная копия базы данных готова!</b>\n\nСохрани этот файл. После любого обновления кода на Bothost нажми «📥 Восстановить базу» и отправь этот файл боту — все пользователи вернутся.',
+            parse_mode='HTML'
+        )
+    finally:
+        if os.path.exists(backup_name):
+            os.remove(backup_name)
+    await callback.answer()
+
 @dp.callback_query(F.data == 'admin_restore')
 async def cb_admin_restore(callback: types.CallbackQuery):
 if callback.from_user.id != ADMIN_ID:
