@@ -935,342 +935,306 @@ async def cb_confirm_broadcast(callback: types.CallbackQuery):
 @dp.message(F.text & ~F.text.startswith('/'))
 @dp.message(F.photo | F.video | F.voice | F.sticker | F.animation | F.document | F.video_note)
 async def handle_messages(message: types.Message):
-user_id = message.from_user.id
-register_user(user_id)
-state = user_states.get(user_id)
-if user_id == ADMIN_ID and state and state.get('mode') == 'restore_db':
-if not message.document:
-await message.answer('Пожалуйста, отправь именно файл базы данных bot_data.db.', parse_mode='HTML')
-return
-global conn, cursor
-temp_file = f'uploaded_db_{int(time.time())}.db'
-await bot.download(message.document, destination=temp_file)
-try:
-test_conn = sqlite3.connect(temp_file)
-test_cur = test_conn.cursor()
-test_cur.execute('SELECT COUNT() FROM users')
-restored_count = test_cur.fetchone()[0]
-test_conn.close()
-conn.close()
-shutil.move(temp_file, DB_PATH)
-conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-cursor = conn.cursor()
-init_db()
-user_states.pop(ADMIN_ID, None)
-await message.answer(f'✅ База данных успешно восстановлена!\n\nЗагружено пользователей: {restored_count}.', parse_mode='HTML')
-except Exception as e:
-if os.path.exists(temp_file):
-os.remove(temp_file)
-await message.answer(f'❌ Ошибка при проверке файла базы: {e}')
-return
-if user_id == ADMIN_ID and state and state.get('mode') == 'broadcast_input':
-user_states.pop(ADMIN_ID, None)
-broadcast_drafts[ADMIN_ID] = message
-cursor.execute('SELECT COUNT() FROM users WHERE is_active = 1')
-cnt = cursor.fetchone()[0]
-kb = InlineKeyboardMarkup(inline_keyboard=[
-[InlineKeyboardButton(text=f'🚀 Отправить всем ({cnt} чел.)', callback_data='confirm_broadcast')],
-[InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]
-])
-await message.answer('👀 Предпросмотр поста для рассылки:', parse_mode='HTML')
-await message.copy_to(ADMIN_ID, reply_markup=kb)
-return
-if not state:
-await message.answer('Чтобы получать анонимные сообщения, поделись своей личной ссылкой (команда /link) или открой чат-рулетку 1 на 1 (/chat)!')
-return
-if state.get('mode') == 'crush':
-if not message.text:
-await message.answer('Пожалуйста, отправь текстом @username человека (например: @durov).')
-return
-target_username = message.text.strip().lower().lstrip('@')
-my_username = (message.from_user.username or '').lower()
-if not my_username:
-await message.answer('У тебя не установлен @username в Telegram.')
-user_states.pop(user_id, None)
-return
-if target_username == my_username or len(target_username) < 3:
-await message.answer('Введи корректный @username другого человека.')
-return
-cursor.execute('INSERT INTO crushes (user_id, my_username, target_username) VALUES (?, ?, ?)', (user_id, my_username, target_username))
-conn.commit()
-cursor.execute('SELECT user_id FROM crushes WHERE my_username = ? AND target_username = ?', (target_username, my_username))
-match = cursor.fetchone()
-user_states.pop(user_id, None)
-if match:
-match_user_id = match[0]
-kb_me = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{match_user_id}')]])
-kb_them = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{user_id}')]])
-await message.answer('🔥 У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!\n\nОдин из людей из твоего списка тоже отметил тебя!\nХочешь узнать, кто именно это был?', parse_mode='HTML', reply_markup=kb_me)
-try:
-await bot.send_message(match_user_id, '🔥 У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!\n\nЧеловек, которого ты указал в Crush-тесте, тоже отметил тебя!\nХочешь узнать, кто именно?', parse_mode='HTML', reply_markup=kb_them)
-except Exception:
-pass
-else:
-await message.answer(f'✅ Сохранено! Мы тайно записали симпатию к @{html.escape(target_username)}.\nКак только этот человек тоже введёт твой ник — вы оба получите уведомление!', parse_mode='HTML')
-return
-target_id = state.get('target_id')
-if not target_id:
-user_states.pop(user_id, None)
-return
-pending_messages[user_id] = {'message': message, 'target_id': target_id}
-user_states.pop(user_id, None)
-if is_pair_protected(user_id, target_id):
-msg_db_id = save_message_to_db(message.from_user, target_id, is_protected=1)
-await deliver_to_target(message, target_id, msg_db_id)
-pending_messages.pop(user_id, None)
-await message.answer('✅ Сообщение отправлено анонимно!\n🛡 Действует твоя активная защита диалога — собеседник не сможет тебя раскрыть.', parse_mode='HTML')
-return
-kb = InlineKeyboardMarkup(inline_keyboard=[
-[InlineKeyboardButton(text='🚀 Отправить бесплатно', callback_data='send_free')],
-[InlineKeyboardButton(text='🛡 Защитить от узнавания (119 ₽)', callback_data='send_protect')]
-])
-await message.answer('💌 Сообщение готово к отправке!\n\nВыбери способ отправки:\n• Бесплатно — получатель сможет купить подсказку или полное раскрытие.\n• С защитой (119 ₽) — полная конфиденциальность на весь диалог (никто не сможет узнать, кто ты).', parse_mode='HTML', reply_markup=kb)
-@dp.callback_query(F.data.startswith('reply_'))
-async def process_reply_btn(callback: types.CallbackQuery):
-msg_db_id = int(callback.data.split('_')[1])
-cursor.execute('SELECT sender_id FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row:
-await callback.answer('Сообщение не найдено.', show_alert=True)
-return
-user_states[callback.from_user.id] = {'mode': 'anon_msg', 'target_id': row[0]}
-await callback.message.answer('↩️ Напиши свой анонимный ответ:\n\nОтправь текст, фото, голосовое или стикер — собеседник получит его анонимно.', parse_mode='HTML')
-await callback.answer()
-@dp.callback_query(F.data == 'send_free')
-async def process_free_send(callback: types.CallbackQuery):
-user_id = callback.from_user.id
-data = pending_messages.pop(user_id, None)
-if not data:
-await callback.answer('Сообщение устарело, напиши заново.', show_alert=True)
-return
-msg = data['message']
-target_id = data['target_id']
-msg_db_id = save_message_to_db(msg.from_user, target_id, is_protected=0)
-await deliver_to_target(msg, target_id, msg_db_id)
-kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='✍️ Написать ещё', url=f't.me{(await bot.get_me()).username}?start={target_id}')]])
-await callback.message.edit_text('✅ Сообщение успешно отправлено анонимно!', parse_mode='HTML', reply_markup=kb)
-await callback.answer()
-@dp.callback_query(F.data == 'send_protect')
-async def process_protect_send(callback: types.CallbackQuery):
-user_id = callback.from_user.id
-if user_id not in pending_messages:
-await callback.answer('Сообщение устарело, напиши заново.', show_alert=True)
-return
-await bot.send_invoice(
-chat_id=user_id,
-title='Защита от узнавания (весь диалог)',
-description='Полная конфиденциальность: получатель не сможет узнать твоё имя или @username ни в этом, ни в следующих сообщениях диалога.',
-payload=f'payprotect_{user_id}',
-provider_token=PROVIDER_TOKEN,
-currency='RUB',
-prices=[LabeledPrice(label='Защита диалога', amount=11900)]
-)
-await callback.answer()
-@dp.callback_query(F.data.startswith('urgentprotect_'))
-async def process_urgent_protect(callback: types.CallbackQuery):
-msg_db_id = int(callback.data.split('')[1])
-cursor.execute('SELECT sender_id, target_id, is_protected FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if row and (row[2] == 1 or is_pair_protected(row[0], row[1])):
-await callback.answer('🛡 Защита уже активирована для этого диалога!', show_alert=True)
-return
-await bot.send_invoice(
-chat_id=callback.from_user.id,
-title='Экстренная защита от узнавания',
-description='Мгновенная блокировка раскрытия: получатель получит отказ при попытке узнать кто ты.',
-payload=f'payurgent{msg_db_id}',
-provider_token=PROVIDER_TOKEN,
-currency='RUB',
-prices=[LabeledPrice(label='Экстренная защита', amount=11900)]
-)
-await callback.answer()
-@dp.callback_query(F.data.startswith('hint_'))
-async def process_hint_request(callback: types.CallbackQuery):
-msg_db_id = int(callback.data.split('')[1])
-cursor.execute('SELECT sender_id, target_id, is_protected FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row:
-await callback.answer('Сообщение не найдено.', show_alert=True)
-return
-sender_id, target_id, is_prot = row
-if is_prot == 1 or is_pair_protected(sender_id, target_id):
-await callback.message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
-await callback.answer()
-return
-if is_msg_unlocked(callback.from_user.id, msg_db_id, 'hint'):
-await callback.answer('Ты уже открывал подсказку к этому сообщению!', show_alert=True)
-return
-try:
-kb_alert = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🛡 Экстренно защитить (119 ₽)', callback_data=f'urgentprotect{msg_db_id}')]])
-await bot.send_message(sender_id, '⚠️ ТРЕВОГА! Получатель твоего анонимного сообщения прямо сейчас собирается купить подсказку о тебе!\n\nУспей активировать защиту, пока он не оплатил:', parse_mode='HTML', reply_markup=kb_alert)
-except Exception:
-pass
-await bot.send_invoice(
-chat_id=callback.from_user.id,
-title='Подсказка об отправителе',
-description='Первая буква имени, наличие @username, язык и приблизительное время активности отправителя.',
-payload=f'payhint_{msg_db_id}',
-provider_token=PROVIDER_TOKEN,
-currency='RUB',
-prices=[LabeledPrice(label='Подсказка', amount=8900)]
-)
-await callback.answer()
-@dp.callback_query(F.data.startswith('reveal_'))
-async def process_reveal_request(callback: types.CallbackQuery):
-msg_db_id = int(callback.data.split('')[1])
-cursor.execute('SELECT sender_id, target_id, is_protected FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row:
-await callback.answer('Сообщение не найдено.', show_alert=True)
-return
-sender_id, target_id, is_prot = row
-if is_prot == 1 or is_pair_protected(sender_id, target_id):
-await callback.message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
-await callback.answer()
-return
-if is_msg_unlocked(callback.from_user.id, msg_db_id, 'reveal'):
-await callback.answer('Ты уже раскрывал автора этого сообщения!', show_alert=True)
-return
-try:
-kb_alert = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🛡 Экстренно защитить (119 ₽)', callback_data=f'urgentprotect{msg_db_id}')]])
-await bot.send_message(sender_id, '🚨 СРОЧНО! Получатель твоего анонимного сообщения нажал «Узнать точно» и переходит к оплате!\n\nЗащити диалог прямо сейчас, иначе он увидит твой профиль:', parse_mode='HTML', reply_markup=kb_alert)
-except Exception:
-pass
-await bot.send_invoice(
-chat_id=callback.from_user.id,
-title='Полное раскрытие отправителя',
-description='Узнай точное имя, @username и прямую ссылку на профиль отправителя сообщения.',
-payload=f'payreveal_{msg_db_id}',
-provider_token=PROVIDER_TOKEN,
-currency='RUB',
-prices=[LabeledPrice(label='Раскрытие отправителя', amount=9900)]
-)
-await callback.answer()
-@dp.callback_query(F.data.startswith('crushpay_'))
-async def process_crush_pay(callback: types.CallbackQuery):
-match_user_id = int(callback.data.split('')[1])
-await bot.send_invoice(
-chat_id=callback.from_user.id,
-title='Открыть взаимную симпатию',
-description='Узнай, кто из твоих симпатий ответил тебе взаимностью!',
-payload=f'paycrush{match_user_id}',
-provider_token=PROVIDER_TOKEN,
-currency='RUB',
-prices=[LabeledPrice(label='Взаимная симпатия', amount=8900)]
-)
-await callback.answer()
+    user_id = message.from_user.id
+    register_user(user_id)
+    state = user_states.get(user_id)
+    if user_id == ADMIN_ID and state and state.get('mode') == 'restore_db':
+        if not message.document:
+            await message.answer('Пожалуйста, отправь именно файл базы данных <code>bot_data.db</code>.', parse_mode='HTML')
+            return
+        global conn, cursor
+        temp_file = f'uploaded_db_{int(time.time())}.db'
+        await bot.download(message.document, destination=temp_file)
+        try:
+            test_conn = sqlite3.connect(temp_file)
+            test_cur = test_conn.cursor()
+            test_cur.execute('SELECT COUNT(*) FROM users')
+            restored_count = test_cur.fetchone()[0]
+            test_conn.close()
+            conn.close()
+            shutil.move(temp_file, DB_PATH)
+            conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+            cursor = conn.cursor()
+            init_db()
+            user_states.pop(ADMIN_ID, None)
+            await message.answer(f'✅ <b>База данных успешно восстановлена!</b>\n\nЗагружено пользователей: <b>{restored_count}</b>.', parse_mode='HTML')
+        except Exception as e:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+            await message.answer(f'❌ Ошибка при проверке файла базы: {e}')
+        return
+    if user_id == ADMIN_ID and state and state.get('mode') == 'broadcast_input':
+        user_states.pop(ADMIN_ID, None)
+        broadcast_drafts[ADMIN_ID] = message
+        cursor.execute('SELECT COUNT(*) FROM users WHERE is_active = 1')
+        cnt = cursor.fetchone()[0]
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=f'🚀 Отправить всем ({cnt} чел.)', callback_data='confirm_broadcast')],
+            [InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]
+        ])
+        await message.answer('👀 <b>Предпросмотр поста для рассылки:</b>', parse_mode='HTML')
+        await message.copy_to(ADMIN_ID, reply_markup=kb)
+        return
+    if not state:
+        await message.answer('Чтобы получать анонимные сообщения, поделись своей личной ссылкой (команда /link) или открой чат-рулетку 1 на 1 (/chat)!')
+        return
+    if state.get('mode') == 'crush':
+        if not message.text:
+            await message.answer('Пожалуйста, отправь текстом @username человека (например: @durov).')
+            return
+        target_username = message.text.strip().lower().lstrip('@')
+        my_username = (message.from_user.username or '').lower()
+        if not my_username:
+            await message.answer('У тебя не установлен @username в Telegram.')
+            user_states.pop(user_id, None)
+            return
+        if target_username == my_username or len(target_username) < 3:
+            await message.answer('Введи корректный @username другого человека.')
+            return
+        cursor.execute('INSERT INTO crushes (user_id, my_username, target_username) VALUES (?, ?, ?)', (user_id, my_username, target_username))
+        conn.commit()
+        cursor.execute('SELECT user_id FROM crushes WHERE my_username = ? AND target_username = ?', (target_username, my_username))
+        match = cursor.fetchone()
+        user_states.pop(user_id, None)
+        if match:
+            match_user_id = match[0]
+            kb_me = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{match_user_id}')]])
+            kb_them = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{user_id}')]])
+            await message.answer('🔥 <b>У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!</b>\n\nОдин из людей из твоего списка тоже отметил тебя!\nХочешь узнать, кто именно это был?', parse_mode='HTML', reply_markup=kb_me)
+            try:
+                await bot.send_message(match_user_id, '🔥 <b>У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!</b>\n\nЧеловек, которого ты указал в Crush-тесте, тоже отметил тебя!\nХочешь узнать, кто именно?', parse_mode='HTML', reply_markup=kb_them)
+            except Exception:
+                pass
+        else:
+            await message.answer(f'✅ Сохранено! Мы тайно записали симпатию к <b>@{html.escape(target_username)}</b>.\nКак только этот человек тоже введёт твой ник — вы оба получите уведомление!', parse_mode='HTML')
+        return
+    target_id = state.get('target_id')
+    if not target_id:
+        user_states.pop(user_id, None)
+        return
+    pending_messages[user_id] = {'message': message, 'target_id': target_id}
+    user_states.pop(user_id, None)
+    if is_pair_protected(user_id, target_id):
+        msg_db_id = save_message_to_db(message.from_user, target_id, is_protected=1)
+        await deliver_to_target(message, target_id, msg_db_id)
+        pending_messages.pop(user_id, None)
+        await message.answer('✅ <b>Сообщение отправлено анонимно!</b>\n🛡 <i>Действует твоя активная защита диалога — собеседник не сможет тебя раскрыть.</i>', parse_mode='HTML')
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text='🚀 Отправить бесплатно', callback_data='send_free')],
+        [InlineKeyboardButton(text='🛡 Защитить от узнавания (119 ₽)', callback_data='send_protect')]
+    ])
+    await message.answer('💌 <b>Сообщение готово к отправке!</b>\n\nВыбери способ отправки:\n• <b>Бесплатно</b> — получатель сможет купить подсказку или полное раскрытие.\n• <b>С защитой (119 ₽)</b> — полная конфиденциальность на весь диалог (никто не сможет узнать, кто ты).', parse_mode='HTML', reply_markup=kb)
+
+@dp.message(F.text & ~F.text.startswith('/'))
+@dp.message(F.photo | F.video | F.voice | F.sticker | F.animation | F.document | F.video_note)
+async def handle_messages(message: types.Message):
+    user_id = message.from_user.id
+    register_user(user_id)
+    state = user_states.get(user_id)
+    if user_id == ADMIN_ID and state and state.get('mode') == 'restore_db':
+        if not message.document:
+            await message.answer('Пожалуйста, отправь именно файл базы данных <code>bot_data.db</code>.', parse_mode='HTML')
+            return
+        global conn, cursor
+        temp_file = f'uploaded_db_{int(time.time())}.db'
+        await bot.download(message.document, destination=temp_file)
+        try:
+            test_conn = sqlite3.connect(temp_file)
+            test_cur = test_conn.cursor()
+            test_cur.execute('SELECT COUNT(*) FROM users')
+            restored_count = test_cur.fetchone()[0]
+            test_conn.close()
+            conn.close()
+            shutil.move(temp_file, DB_PATH)
+            conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+            cursor = conn.cursor()
+            init_db()
+            user_states.pop(ADMIN_ID, None)
+            await message.answer(f'✅ <b>База данных успешно восстановлена!</b>\n\nЗагружено пользователей: <b>{restored_count}</b>.', parse_mode='HTML')
+        except Exception as e:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+            await message.answer(f'❌ Ошибка при проверке файла базы: {e}')
+        return
+    if user_id == ADMIN_ID and state and state.get('mode') == 'broadcast_input':
+        user_states.pop(ADMIN_ID, None)
+        broadcast_drafts[ADMIN_ID] = message
+        cursor.execute('SELECT COUNT(*) FROM users WHERE is_active = 1')
+        cnt = cursor.fetchone()[0]
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=f'🚀 Отправить всем ({cnt} чел.)', callback_data='confirm_broadcast')],
+            [InlineKeyboardButton(text='❌ Отмена', callback_data='cancel_admin_action')]
+        ])
+        await message.answer('👀 <b>Предпросмотр поста для рассылки:</b>', parse_mode='HTML')
+        await message.copy_to(ADMIN_ID, reply_markup=kb)
+        return
+    if not state:
+        await message.answer('Чтобы получать анонимные сообщения, поделись своей личной ссылкой (команда /link) или открой чат-рулетку 1 на 1 (/chat)!')
+        return
+    if state.get('mode') == 'crush':
+        if not message.text:
+            await message.answer('Пожалуйста, отправь текстом @username человека (например: @durov).')
+            return
+        target_username = message.text.strip().lower().lstrip('@')
+        my_username = (message.from_user.username or '').lower()
+        if not my_username:
+            await message.answer('У тебя не установлен @username в Telegram.')
+            user_states.pop(user_id, None)
+            return
+        if target_username == my_username or len(target_username) < 3:
+            await message.answer('Введи корректный @username другого человека.')
+            return
+        cursor.execute('INSERT INTO crushes (user_id, my_username, target_username) VALUES (?, ?, ?)', (user_id, my_username, target_username))
+        conn.commit()
+        cursor.execute('SELECT user_id FROM crushes WHERE my_username = ? AND target_username = ?', (target_username, my_username))
+        match = cursor.fetchone()
+        user_states.pop(user_id, None)
+        if match:
+            match_user_id = match[0]
+            kb_me = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{match_user_id}')]])
+            kb_them = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔓 Узнать кто это (89 ₽)', callback_data=f'crushpay_{user_id}')]])
+            await message.answer('🔥 <b>У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!</b>\n\nОдин из людей из твоего списка тоже отметил тебя!\nХочешь узнать, кто именно это был?', parse_mode='HTML', reply_markup=kb_me)
+            try:
+                await bot.send_message(match_user_id, '🔥 <b>У ТЕБЯ ВЗАИМНАЯ СИМПАТИЯ!</b>\n\nЧеловек, которого ты указал в Crush-тесте, тоже отметил тебя!\nХочешь узнать, кто именно?', parse_mode='HTML', reply_markup=kb_them)
+            except Exception:
+                pass
+        else:
+            await message.answer(f'✅ Сохранено! Мы тайно записали симпатию к <b>@{html.escape(target_username)}</b>.\nКак только этот человек тоже введёт твой ник — вы оба получите уведомление!', parse_mode='HTML')
+        return
+    target_id = state.get('target_id')
+    if not target_id:
+        user_states.pop(user_id, None)
+        return
+    pending_messages[user_id] = {'message': message, 'target_id': target_id}
+    user_states.pop(user_id, None)
+    if is_pair_protected(user_id, target_id):
+        msg_db_id = save_message_to_db(message.from_user, target_id, is_protected=1)
+        await deliver_to_target(message, target_id, msg_db_id)
+        pending_messages.pop(user_id, None)
+        await message.answer('✅ <b>Сообщение отправлено анонимно!</b>\n🛡 <i>Действует твоя активная защита диалога — собеседник не сможет тебя раскрыть.</i>', parse_mode='HTML')
+        return
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text='🚀 Отправить бесплатно', callback_data='send_free')],
+        [InlineKeyboardButton(text='🛡 Защитить от узнавания (119 ₽)', callback_data='send_protect')]
+    ])
+    await message.answer('💌 <b>Сообщение готово к отправке!</b>\n\nВыбери способ отправки:\n• <b>Бесплатно</b> — получатель сможет купить подсказку или полное раскрытие.\n• <b>С защитой (119 ₽)</b> — полная конфиденциальность на весь диалог (никто не сможет узнать, кто ты).', parse_mode='HTML', reply_markup=kb)
+
 @dp.pre_checkout_query()
 async def process_pre_checkout(pre_checkout_query: PreCheckoutQuery):
-payload = pre_checkout_query.invoice_payload
-user_id = pre_checkout_query.from_user.id
-if payload.startswith('payhint_') or payload.startswith('payreveal_'):
-kind = 'hint' if payload.startswith('payhint_') else 'reveal'
-msg_db_id = int(payload.split('_')[1])
-cursor.execute('SELECT sender_id, target_id, is_protected FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row or row[2] == 1 or is_pair_protected(row[0], row[1]):
-await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=False, error_message='Отправитель только что активировал защиту конфиденциальности! Оплата отменена, средства не списаны.')
-return
-if is_msg_unlocked(user_id, msg_db_id, kind):
-await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=False, error_message='Вы уже оплатили доступ к этому сообщению! Повторное списание отменено.')
-return
-await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=True)
+    payload = pre_checkout_query.invoice_payload
+    user_id = pre_checkout_query.from_user.id
+    if payload.startswith('payhint_') or payload.startswith('payreveal_'):
+        kind = 'hint' if payload.startswith('payhint_') else 'reveal'
+        msg_db_id = int(payload.split('_')[1])
+        cursor.execute('SELECT sender_id, target_id, is_protected FROM messages WHERE id = ?', (msg_db_id,))
+        row = cursor.fetchone()
+        if not row or row[2] == 1 or is_pair_protected(row[0], row[1]):
+            await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=False, error_message='Отправитель только что активировал защиту конфиденциальности! Оплата отменена, средства не списаны.')
+            return
+        if is_msg_unlocked(user_id, msg_db_id, kind):
+            await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=False, error_message='Вы уже оплатили доступ к этому сообщению! Повторное списание отменено.')
+            return
+    await bot.answer_pre_checkout_query(pre_checkout_query.id, ok=True)
+
 @dp.message(F.successful_payment)
 async def process_successful_payment(message: types.Message):
-payload = message.successful_payment.invoice_payload
-user_id = message.from_user.id
-try:
-if payload.startswith('paypro_'):
-plan = payload.split('')[1]
-days_map = {'1m': (30, 199), '6m': (180, 499), '1y': (365, 799)}
-days, price = days_map.get(plan, (30, 199))
-pro_until, , , _ = get_sub_status(user_id)
-base_time = max(pro_until, int(time.time()))
-new_until = base_time + days * 86400
-cursor.execute('UPDATE users SET pro_until = ?, trial_used = 1 WHERE user_id = ?', (new_until, user_id))
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, f'pro{plan}', price))
-conn.commit()
-dt = time.strftime('%d.%m.%Y %H:%M', time.localtime(new_until))
-kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='💬 Открыть чат-рулетку 1 на 1', web_app=WebAppInfo(url=WEBAPP_URL))]])
-await message.answer(f'👑 Подписка PRO успешно активирована!\n\nБезлимит в мини-приложении действует до: {dt}', parse_mode='HTML', reply_markup=kb)
-elif payload.startswith('payprotect'):
-sender_id = int(payload.split('')[1])
-data = pending_messages.pop(sender_id, None)
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'protect', 119))
-conn.commit()
-if data:
-msg = data['message']
-target_id = data['target_id']
-set_pair_protected(sender_id, target_id)
-msg_db_id = save_message_to_db(msg.from_user, target_id, is_protected=1)
-await deliver_to_target(msg, target_id, msg_db_id)
-await message.answer('🛡 Оплата прошла! Сообщение отправлено с полной защитой диалога.\nТеперь получатель не сможет раскрыть тебя ни в этом, ни в следующих сообщениях.', parse_mode='HTML')
-else:
-await message.answer('🛡 Оплата прошла, но текст сообщения не найден в кэше. Напиши сообщение заново — оно отправится с защитой.')
-elif payload.startswith('payurgent_'):
-msg_db_id = int(payload.split('')[1])
-cursor.execute('SELECT sender_id, target_id FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if row:
-set_pair_protected(row[0], row[1])
-cursor.execute('UPDATE messages SET is_protected = 1 WHERE id = ?', (msg_db_id,))
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'urgent_protect', 119))
-conn.commit()
-await message.answer('🛡 Экстренная защита активирована!\nВесь ваш диалог с получателем теперь полностью конфиденциален.', parse_mode='HTML')
-elif payload.startswith('payhint'):
-msg_db_id = int(payload.split('')[1])
-cursor.execute('SELECT sender_id, sender_username, sender_name, sender_lang, is_protected, created_at FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row:
-return
-sender_id, s_user, s_name, s_lang, is_prot, created_at = row
-if is_prot == 1 or is_pair_protected(sender_id, user_id):
-await message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
-return
-mark_msg_unlocked(user_id, msg_db_id, 'hint')
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'hint', 89))
-conn.commit()
-first_letter = html.escape(s_name[0].upper()) if s_name else '?'
-has_user = 'Есть (@username установлен)' if s_user != 'скрыт' else 'Скрыт (нет @username)'
-await message.answer(
-f'🔍 Подсказка об отправителе:\n\n• Первая буква имени: {first_letter}\n• Статус ника: {has_user}\n• Язык Telegram: {html.escape(s_lang)}\n• Отправлено: {html.escape(str(created_at))} UTC',
-parse_mode='HTML'
-)
-elif payload.startswith('payreveal'):
-msg_db_id = int(payload.split('')[1])
-cursor.execute('SELECT sender_id, sender_username, sender_name, is_protected FROM messages WHERE id = ?', (msg_db_id,))
-row = cursor.fetchone()
-if not row:
-return
-sender_id, s_user, s_name, is_prot = row
-if is_prot == 1 or is_pair_protected(sender_id, user_id):
-await message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
-return
-mark_msg_unlocked(user_id, msg_db_id, 'reveal')
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'reveal', 99))
-conn.commit()
-safe_name = html.escape(s_name)
-await message.answer(
-f'🕵️‍♂️ Отправитель раскрыт!\n\n• Имя: {safe_name}\n• Username: {html.escape(s_user)}\n• ID: {sender_id}',
-parse_mode='HTML'
-)
-elif payload.startswith('paycrush'):
-match_user_id = int(payload.split('_')[1])
-cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'crush', 89))
-conn.commit()
-await message.answer(
-f'💘 Твоя взаимная симпатия раскрыта!\n\n👉 Открыть профиль взаимной симпатии',
-parse_mode='HTML'
-)
-except Exception as e:
-logging.error(f'Payment error: {e}')
+    payload = message.successful_payment.invoice_payload
+    user_id = message.from_user.id
+    try:
+        if payload.startswith('paypro_'):
+            plan = payload.split('_')[1]
+            days_map = {'1m': (30, 199), '6m': (180, 499), '1y': (365, 799)}
+            days, price = days_map.get(plan, (30, 199))
+            pro_until, _, _, _ = get_sub_status(user_id)
+            base_time = max(pro_until, int(time.time()))
+            new_until = base_time + days * 86400
+            cursor.execute('UPDATE users SET pro_until = ?, trial_used = 1 WHERE user_id = ?', (new_until, user_id))
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, f'pro_{plan}', price))
+            conn.commit()
+            dt = time.strftime('%d.%m.%Y %H:%M', time.localtime(new_until))
+            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='💬 Открыть чат-рулетку 1 на 1', web_app=WebAppInfo(url=WEBAPP_URL))]])
+            await message.answer(f'👑 <b>Подписка PRO успешно активирована!</b>\n\nБезлимит в мини-приложении действует до: <b>{dt}</b>', parse_mode='HTML', reply_markup=kb)
+        elif payload.startswith('payprotect_'):
+            sender_id = int(payload.split('_')[1])
+            data = pending_messages.pop(sender_id, None)
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'protect', 119))
+            conn.commit()
+            if data:
+                msg = data['message']
+                target_id = data['target_id']
+                set_pair_protected(sender_id, target_id)
+                msg_db_id = save_message_to_db(msg.from_user, target_id, is_protected=1)
+                await deliver_to_target(msg, target_id, msg_db_id)
+                await message.answer('🛡 <b>Оплата прошла! Сообщение отправлено с полной защитой диалога.</b>\nТеперь получатель не сможет раскрыть тебя ни в этом, ни в следующих сообщениях.', parse_mode='HTML')
+            else:
+                await message.answer('🛡 Оплата прошла, но текст сообщения не найден в кэше. Напиши сообщение заново — оно отправится с защитой.')
+        elif payload.startswith('payurgent_'):
+            msg_db_id = int(payload.split('_')[1])
+            cursor.execute('SELECT sender_id, target_id FROM messages WHERE id = ?', (msg_db_id,))
+            row = cursor.fetchone()
+            if row:
+                set_pair_protected(row[0], row[1])
+            cursor.execute('UPDATE messages SET is_protected = 1 WHERE id = ?', (msg_db_id,))
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'urgent_protect', 119))
+            conn.commit()
+            await message.answer('🛡 <b>Экстренная защита активирована!</b>\nВесь ваш диалог с получателем теперь полностью конфиденциален.', parse_mode='HTML')
+        elif payload.startswith('payhint_'):
+            msg_db_id = int(payload.split('_')[1])
+            cursor.execute('SELECT sender_id, sender_username, sender_name, sender_lang, is_protected, created_at FROM messages WHERE id = ?', (msg_db_id,))
+            row = cursor.fetchone()
+            if not row:
+                return
+            sender_id, s_user, s_name, s_lang, is_prot, created_at = row
+            if is_prot == 1 or is_pair_protected(sender_id, user_id):
+                await message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
+                return
+            mark_msg_unlocked(user_id, msg_db_id, 'hint')
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'hint', 89))
+            conn.commit()
+            first_letter = html.escape(s_name[0].upper()) if s_name else '?'
+            has_user = 'Есть (@username установлен)' if s_user != 'скрыт' else 'Скрыт (нет @username)'
+            await message.answer(
+                f'🔍 <b>Подсказка об отправителе:</b>\n\n• Первая буква имени: <b>{first_letter}</b>\n• Статус ника: <b>{has_user}</b>\n• Язык Telegram: <b>{html.escape(s_lang)}</b>\n• Отправлено: <b>{html.escape(str(created_at))} UTC</b>',
+                parse_mode='HTML'
+            )
+        elif payload.startswith('payreveal_'):
+            msg_db_id = int(payload.split('_')[1])
+            cursor.execute('SELECT sender_id, sender_username, sender_name, is_protected FROM messages WHERE id = ?', (msg_db_id,))
+            row = cursor.fetchone()
+            if not row:
+                return
+            sender_id, s_user, s_name, is_prot = row
+            if is_prot == 1 or is_pair_protected(sender_id, user_id):
+                await message.answer('😶‍🌫️ Извините, сообщение оплачено и считается конфиденциальным 😶‍🌫️')
+                return
+            mark_msg_unlocked(user_id, msg_db_id, 'reveal')
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'reveal', 99))
+            conn.commit()
+            safe_name = html.escape(s_name)
+            await message.answer(
+                f'🕵️‍♂️ <b>Отправитель раскрыт!</b>\n\n• Имя: <a href="tg://user?id={sender_id}">{safe_name}</a>\n• Username: <b>{html.escape(s_user)}</b>\n• ID: <code>{sender_id}</code>',
+                parse_mode='HTML'
+            )
+        elif payload.startswith('paycrush_'):
+            match_user_id = int(payload.split('_')[1])
+            cursor.execute('INSERT INTO payments (user_id, pay_type, amount) VALUES (?, ?, ?)', (user_id, 'crush', 89))
+            conn.commit()
+            await message.answer(
+                f'💘 <b>Твоя взаимная симпатия раскрыта!</b>\n\n👉 <a href="tg://user?id={match_user_id}">Открыть профиль взаимной симпатии</a>',
+                parse_mode='HTML'
+            )
+    except Exception as e:
+        logging.error(f'Payment error: {e}')
+
 async def main():
-runner = web.AppRunner(web_app)
-await runner.setup()
-site = web.TCPSite(runner, '0.0.0.0', PORT)
-await site.start()
-logging.info(f'WebApp server started on port {PORT}')
-await bot.delete_webhook(drop_pending_updates=True)
-await dp.start_polling(bot)
-if name == 'main':
-asyncio.run(main())
+    runner = web.AppRunner(web_app)
+    await runner.setup()
+    site = web.TCPSite(runner, '0.0.0.0', PORT)
+    await site.start()
+    logging.info(f'WebApp server started on port {PORT}')
+    await bot.delete_webhook(drop_pending_updates=True)
+    await dp.start_polling(bot)
+
+if __name__ == '__main__':
+    asyncio.run(main())
