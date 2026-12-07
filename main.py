@@ -13,7 +13,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, LabeledPri
 BOT_TOKEN = os.getenv('BOT_TOKEN')
 PROVIDER_TOKEN = '390540012:LIVE:91418'
 ADMIN_ID = 8263206496
-WEBAPP_URL = 'https://bothost.tech'
+WEBAPP_URL = 'https://bot-1795118631-6172-ramych.bothost.tech/?v=8'
 PORT = int(os.getenv('PORT', 3000))
 DB_PATH = 'bot_data.db'
 
