@@ -895,33 +895,43 @@ async def cb_admin_broadcast(callback: types.CallbackQuery):
     await callback.message.answer('📢 <b>Создание массовой рассылки</b>\n\nОтправь сюда пост для рассылки (текст, фото с подписью, видео или голосовое):', parse_mode='HTML', reply_markup=kb)
     await callback.answer()
 
+@dp.callback_query(F.data == 'cancel_admin_action')
+async def cb_cancel_admin_action(callback: types.CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        return
+    user_states.pop(ADMIN_ID, None)
+    broadcast_drafts.pop(ADMIN_ID, None)
+    await callback.message.edit_text('❌ Действие отменено.')
+    await callback.answer()
+
 @dp.callback_query(F.data == 'confirm_broadcast')
 async def cb_confirm_broadcast(callback: types.CallbackQuery):
-if callback.from_user.id != ADMIN_ID:
-return
-draft_msg = broadcast_drafts.pop(ADMIN_ID, None)
-if not draft_msg:
-await callback.answer('Пост для рассылки не найден.', show_alert=True)
-return
-cursor.execute('SELECT user_id FROM users WHERE is_active = 1')
-users = [r[0] for r in cursor.fetchall()]
-await callback.message.edit_text(f'⏳ Запущена рассылка по {len(users)} активным пользователям...', parse_mode='HTML')
-sent_ok = 0
-sent_fail = 0
-for uid in users:
-try:
-await draft_msg.copy_to(uid)
-sent_ok += 1
-except Exception:
-sent_fail += 1
-cursor.execute('UPDATE users SET is_active = 0 WHERE user_id = ?', (uid,))
-await asyncio.sleep(0.05)
-conn.commit()
-await callback.message.answer(
-f'✅ Массовая рассылка завершена!\n\n• Успешно доставлено: {sent_ok}\n• Не доставлено (заблокировали бота): {sent_fail}',
-parse_mode='HTML'
-)
-await callback.answer()
+    if callback.from_user.id != ADMIN_ID:
+        return
+    draft_msg = broadcast_drafts.pop(ADMIN_ID, None)
+    if not draft_msg:
+        await callback.answer('Пост для рассылки не найден.', show_alert=True)
+        return
+    cursor.execute('SELECT user_id FROM users WHERE is_active = 1')
+    users = [r[0] for r in cursor.fetchall()]
+    await callback.message.edit_text(f'⏳ Запущена рассылка по <b>{len(users)}</b> активным пользователям...', parse_mode='HTML')
+    sent_ok = 0
+    sent_fail = 0
+    for uid in users:
+        try:
+            await draft_msg.copy_to(uid)
+            sent_ok += 1
+        except Exception:
+            sent_fail += 1
+            cursor.execute('UPDATE users SET is_active = 0 WHERE user_id = ?', (uid,))
+        await asyncio.sleep(0.05)
+    conn.commit()
+    await callback.message.answer(
+        f'✅ <b>Массовая рассылка завершена!</b>\n\n• Успешно доставлено: <b>{sent_ok}</b>\n• Не доставлено (заблокировали бота): <b>{sent_fail}</b>',
+        parse_mode='HTML'
+    )
+    await callback.answer()
+
 @dp.message(F.text & ~F.text.startswith('/'))
 @dp.message(F.photo | F.video | F.voice | F.sticker | F.animation | F.document | F.video_note)
 async def handle_messages(message: types.Message):
