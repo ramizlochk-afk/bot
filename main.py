@@ -614,7 +614,7 @@ async def api_ttt(request):
     return web.json_response({'in_game': bool(g), 'searching': uid in ttt_queue, 'game': g})
 
 
---- НОВОГОДНЯЯ ОБЩАЯ ЁЛКА ---
+# --- НОВОГОДНЯЯ ОБЩАЯ ЁЛКА ---
 
 cursor.execute('''
 CREATE TABLE IF NOT EXISTS tree_toys (
